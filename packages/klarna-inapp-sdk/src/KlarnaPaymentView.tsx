@@ -291,7 +291,7 @@ export class KlarnaPaymentView extends Component<
     if (view != null) {
       RNKlarnaPaymentViewCommands.authorize(
         view,
-        autoFinalize || true,
+        autoFinalize ?? true,
         sessionData || ''
       );
     }
