@@ -1,12 +1,7 @@
-import React, { Component, type RefObject } from 'react';
-import type {
-  NativeMethods,
-  NativeSyntheticEvent,
-  ViewStyle,
-} from 'react-native';
+import React, { Component } from 'react';
+import type { NativeSyntheticEvent, ViewStyle } from 'react-native';
 import RNKlarnaStandaloneWebView, {
   Commands as RNKlarnaStandaloneWebViewCommands,
-  type RNKlarnaStandaloneWebViewProps,
 } from './specs/KlarnaStandaloneWebViewNativeComponent';
 import type { Double } from 'react-native/Libraries/Types/CodegenTypes';
 import {
@@ -48,20 +43,29 @@ export interface KlarnaWebViewProps {
   readonly onKlarnaMessage?: (
     klarnaMessageEvent: KlarnaWebViewKlarnaMessageEvent
   ) => void;
-  /* Android only */
+  /**
+   * Android only: called when the web view's render process is gone.
+   * `didCrash` is true if the process crashed, and false if the system killed it, for example to reclaim memory.
+   */
   readonly onRenderProcessGone?: (
     renderProcessGoneEvent: KlarnaWebViewRenderProcessGoneEvent
   ) => void;
-  /* End of Android only */
+  /**
+   * iOS only: called when the web view's content process terminates, for example under memory pressure.
+   * The web view is left blank, so call reload() to show the page again, or load() if no page had loaded yet.
+   */
+  readonly onContentProcessDidTerminate?: (
+    contentProcessDidTerminateEvent: KlarnaWebViewContentProcessDidTerminateEvent
+  ) => void;
 }
 
 export class KlarnaStandaloneWebView extends Component<
   KlarnaWebViewProps,
   any
 > {
-  standaloneWebViewRef: RefObject<
-    Component<RNKlarnaStandaloneWebViewProps> & Readonly<NativeMethods>
-  >;
+  standaloneWebViewRef = React.createRef() as React.RefObject<React.ElementRef<
+    typeof RNKlarnaStandaloneWebView
+  > | null>;
 
   private shouldSuppressStopEvent: boolean = false;
   private lastSetCookiesRequestId = 0;
@@ -70,11 +74,6 @@ export class KlarnaStandaloneWebView extends Component<
     number,
     { resolve: () => void; reject: (error: Error) => void }
   >();
-
-  constructor(props: KlarnaWebViewProps) {
-    super(props);
-    this.standaloneWebViewRef = React.createRef();
-  }
 
   componentDidMount() {
     this.loadSource();
@@ -149,7 +148,11 @@ export class KlarnaStandaloneWebView extends Component<
   render() {
     return (
       <RNKlarnaStandaloneWebView
-        ref={this.standaloneWebViewRef}
+        ref={
+          this.standaloneWebViewRef as React.Ref<
+            React.ElementRef<typeof RNKlarnaStandaloneWebView>
+          >
+        }
         style={this.props.style}
         returnUrl={this.props.returnUrl || ''}
         theme={this.props.theme ?? KlarnaTheme.Light}
@@ -258,7 +261,7 @@ export class KlarnaStandaloneWebView extends Component<
             let params = {};
             try {
               params = JSON.parse(klarnaMessageEvent.params);
-            } catch (e) {}
+            } catch {}
             this.props.onKlarnaMessage({
               action: klarnaMessageEvent.action,
               params: params,
@@ -299,6 +302,25 @@ export class KlarnaStandaloneWebView extends Component<
           if (this.props.onRenderProcessGone != null) {
             this.props.onRenderProcessGone(
               event.nativeEvent.renderProcessGoneEvent
+            );
+          }
+        }}
+        onContentProcessDidTerminate={(
+          event: NativeSyntheticEvent<
+            Readonly<{
+              readonly contentProcessDidTerminateEvent: Readonly<{
+                readonly url: string;
+                readonly loading: boolean;
+                readonly title: string;
+                readonly canGoBack: boolean;
+                readonly canGoForward: boolean;
+              }>;
+            }>
+          >
+        ) => {
+          if (this.props.onContentProcessDidTerminate != null) {
+            this.props.onContentProcessDidTerminate(
+              event.nativeEvent.contentProcessDidTerminateEvent
             );
           }
         }}
@@ -441,5 +463,7 @@ export interface KlarnaWebViewKlarnaMessageEvent {
 export interface KlarnaWebViewRenderProcessGoneEvent {
   readonly didCrash: boolean;
 }
+
+export interface KlarnaWebViewContentProcessDidTerminateEvent extends KlarnaWebViewNativeEvent {}
 
 export default KlarnaStandaloneWebView;

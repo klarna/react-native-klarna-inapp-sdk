@@ -24,6 +24,7 @@ export interface RNKlarnaStandaloneWebViewProps extends ViewProps {
   /* iOS only */
   bounces: boolean;
   sharedCookiesEnabled: boolean;
+  onContentProcessDidTerminate: DirectEventHandler<KlarnaWebViewContentProcessDidTerminateEvent>;
   /* End of iOS only */
 }
 
@@ -80,6 +81,16 @@ type KlarnaWebViewSetCookiesResultEvent = Readonly<{
 type KlarnaWebViewRenderProcessGoneEvent = Readonly<{
   renderProcessGoneEvent: Readonly<{
     didCrash: boolean;
+  }>;
+}>;
+
+type KlarnaWebViewContentProcessDidTerminateEvent = Readonly<{
+  contentProcessDidTerminateEvent: Readonly<{
+    url: string;
+    loading: boolean;
+    title: string;
+    canGoBack: boolean;
+    canGoForward: boolean;
   }>;
 }>;
 

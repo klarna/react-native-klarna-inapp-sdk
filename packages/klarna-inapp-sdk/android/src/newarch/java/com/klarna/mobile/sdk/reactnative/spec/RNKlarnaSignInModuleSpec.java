@@ -59,7 +59,7 @@ public class RNKlarnaSignInModuleSpec extends NativeKlarnaSignInSpec {
     }
 
     @Override
-    public void signIn(String instanceId, String clientId, String scope, String market, String locale, String tokenizationId, Promise promise) {
-        module.signIn(instanceId, clientId, scope, market, locale, tokenizationId, promise);
+    public void signIn(String instanceId, String clientId, String scope, String market, String locale, String redirectUrl, String tokenizationId, Promise promise) {
+        module.signIn(instanceId, clientId, scope, market, locale, redirectUrl, tokenizationId, promise);
     }
 }

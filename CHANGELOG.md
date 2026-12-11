@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.11.0] - 2026-12-11
+
+- Updated the native iOS SDK version to 2.18.0
+- Updated the native Android SDK version to 2.18.0
+- Added `KlarnaSignInSDK.signIn(options)`, which takes a `KlarnaSignInOptions` object with a required `redirectUrl`: the URL that completes the sign-in. The `returnUrl` given at creation now only brings the user back to the app. A missing or blank `redirectUrl` rejects with `KlarnaSignInMissingRedirectUrl`, and one without a URL scheme with `KlarnaSignInInvalidRedirectUrl`.
+- Deprecated `KlarnaSignInSDK.signIn(clientId, scope, market, locale, tokenizationId)`. It works as before, sending no `redirectUrl`, and will be removed in 3.0.
+- Added the `onContentProcessDidTerminate` callback to `KlarnaStandaloneWebView` (iOS only), called when the web view's content process terminates.
+- Fixed an Android crash when `KlarnaStandaloneWebView` is created without an Activity.
+- Fixed `KlarnaStandaloneWebView` on iOS showing the previous page after the view is recycled.
+- `KlarnaStandaloneWebView` on iOS now reports an `onError` when a URL can't be loaded, and `onLoadStart`, `onError` and `onLoadEnd` are sent in a consistent order with `loading` reported as `false` on load end and error, on both iOS and Android.
+- Typed the native view refs with `React.ElementRef`, so the published TypeScript types no longer expose internal React Native types.
+
 ## [2.10.1] - 2026-11-12
 
 - Fixed the iOS messaging placement in `@klarna/react-native-klarna-network-messaging` being clipped, or never reporting its height, after React Native recycles the view.

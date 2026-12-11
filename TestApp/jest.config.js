@@ -1,5 +1,5 @@
 module.exports = {
-  preset: 'react-native',
+  preset: '@react-native/jest-preset',
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   // Allow ESM packages (e.g. @react-navigation) to be transformed by Babel
   transformIgnorePatterns: [
@@ -8,10 +8,8 @@ module.exports = {
   // Mock TurboModuleRegistry before any test modules are loaded
   setupFiles: ['./jest.setup.js'],
   moduleNameMapper: {
-    // Force react-native to always resolve from workspace root, preventing
-    // package-nested node_modules from being picked up when following moduleNameMapper redirects
-    '^react-native$': '<rootDir>/../node_modules/react-native',
-    '^react-native/(.*)': '<rootDir>/../node_modules/react-native/$1',
+    // react-native itself is resolved from the workspace root by
+    // @react-native/jest-preset, so no react-native mapping is needed here.
     // Resolve workspace packages to their source so Jest can find them without a build step
     'react-native-klarna-inapp-sdk':
       '<rootDir>/../packages/klarna-inapp-sdk/src/index',

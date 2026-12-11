@@ -28,7 +28,8 @@ NS_ASSUME_NONNULL_BEGIN
             scope:(NSString *)scope
            market:(NSString *)market
            locale:(NSString *)locale
-   tokenizationId:(NSString *)tokenizationId
+      redirectUrl:(nullable NSString *)redirectUrl
+   tokenizationId:(nullable NSString *)tokenizationId
          resolver:(RCTPromiseResolveBlock)resolve
          rejecter:(RCTPromiseRejectBlock)reject;
 

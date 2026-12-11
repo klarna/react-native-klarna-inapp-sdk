@@ -57,6 +57,7 @@ RCT_EXPORT_MODULE(RNKlarnaSignIn);
          scope:(NSString *)scope
         market:(NSString *)market
         locale:(NSString *)locale
+   redirectUrl:(NSString *)redirectUrl
 tokenizationId:(NSString *)tokenizationId
       resolve:(RCTPromiseResolveBlock)resolve
       reject:(RCTPromiseRejectBlock)reject {
@@ -65,6 +66,7 @@ tokenizationId:(NSString *)tokenizationId
                             scope: scope
                            market: market
                            locale: locale
+                      redirectUrl: redirectUrl
                    tokenizationId: tokenizationId
                          resolver: resolve
                          rejecter: reject];

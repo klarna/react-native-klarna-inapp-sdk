@@ -1,14 +1,9 @@
-import React, { Component, type RefObject } from 'react';
-import type {
-  NativeMethods,
-  NativeSyntheticEvent,
-  ViewStyle,
-} from 'react-native';
+import React, { Component } from 'react';
+import type { NativeSyntheticEvent, ViewStyle } from 'react-native';
 import type { KlarnaProductEvent } from './types/common/KlarnaProductEvent';
 import type { KlarnaMobileSDKError } from './types/common/KlarnaMobileSDKError';
 import RNKlarnaCheckoutView, {
   Commands as RNKlarnaCheckoutViewCommands,
-  type RNKlarnaCheckoutViewProps,
 } from './specs/KlarnaCheckoutViewNativeComponent';
 
 /**
@@ -31,9 +26,9 @@ export class KlarnaCheckoutView extends Component<
   KlarnaCheckoutViewProps,
   KlarnaCheckoutViewState
 > {
-  checkoutViewRef: RefObject<
-    Component<RNKlarnaCheckoutViewProps> & Readonly<NativeMethods>
-  >;
+  checkoutViewRef = React.createRef() as React.RefObject<React.ElementRef<
+    typeof RNKlarnaCheckoutView
+  > | null>;
   private snippet: string | null = null;
   private isCheckoutViewReady = false;
 
@@ -42,7 +37,6 @@ export class KlarnaCheckoutView extends Component<
     this.state = {
       nativeViewHeight: 0,
     };
-    this.checkoutViewRef = React.createRef();
     this.isCheckoutViewReady = false;
   }
 
@@ -53,7 +47,11 @@ export class KlarnaCheckoutView extends Component<
   render() {
     return (
       <RNKlarnaCheckoutView
-        ref={this.checkoutViewRef}
+        ref={
+          this.checkoutViewRef as React.Ref<
+            React.ElementRef<typeof RNKlarnaCheckoutView>
+          >
+        }
         /* eslint-disable-next-line react-native/no-inline-styles */
         style={{
           width: '100%',

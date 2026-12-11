@@ -1,6 +1,7 @@
 package com.klarna.mobile.sdk.reactnative.signin;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
@@ -81,11 +82,17 @@ public class KlarnaSignInModuleImpl implements KlarnaEventHandler {
         });
     }
 
-    public void signIn(String instanceId, String clientId, String scope, String market, String locale, String tokenizationId, Promise promise) {
+    public void signIn(String instanceId, String clientId, String scope, String market, String locale, @Nullable String redirectUrl, @Nullable String tokenizationId, Promise promise) {
         KlarnaSignInData signInData = signInSDKMap.get(instanceId);
         if (signInData != null) {
             signInData.promise = promise;
-            signInData.sdkInstance.signIn(clientId, scope, market, locale, tokenizationId);
+            if (redirectUrl == null) {
+                // No redirect URL: the deprecated sign-in completes on the instance's return URL.
+                // The redirectUrl overload takes a non-null String, so null can't be passed to it.
+                signInData.sdkInstance.signIn(clientId, scope, market, locale, tokenizationId);
+            } else {
+                signInData.sdkInstance.signIn(clientId, scope, market, locale, tokenizationId, redirectUrl);
+            }
         } else {
             promise.reject(SIGN_IN_SDK_NOT_INITIALIZED, "Sign in SDK not initialized");
         }

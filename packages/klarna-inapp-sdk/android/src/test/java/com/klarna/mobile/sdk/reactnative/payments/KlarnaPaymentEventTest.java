@@ -19,10 +19,14 @@ import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.modules.core.ReactChoreographer;
 import com.facebook.react.uimanager.UIManagerModule;
+import com.facebook.react.uimanager.events.BatchEventDispatchedListener;
+import com.facebook.react.uimanager.events.Event;
 import com.facebook.react.uimanager.events.EventDispatcher;
-import com.facebook.react.uimanager.events.EventDispatcherImpl;
 import com.facebook.react.uimanager.events.EventDispatcherListener;
 import com.facebook.react.uimanager.events.RCTEventEmitter;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -46,12 +50,49 @@ public class KlarnaPaymentEventTest {
     private ReactApplicationContext reactContext;
     private EventDispatcher eventDispatcherMock;
 
+    /**
+     * Minimal dispatcher that notifies registered listeners synchronously. React Native no longer
+     * ships a public concrete EventDispatcher to instantiate in unit tests.
+     */
+    private static class RecordingEventDispatcher implements EventDispatcher {
+        private final List<EventDispatcherListener> listeners = new ArrayList<>();
+
+        @Override
+        public void dispatchEvent(Event<?> event) {
+            for (EventDispatcherListener listener : listeners) {
+                listener.onEventDispatch(event);
+            }
+        }
+
+        @Override
+        public void dispatchAllEvents() {}
+
+        @Override
+        public void addListener(EventDispatcherListener listener) {
+            listeners.add(listener);
+        }
+
+        @Override
+        public void removeListener(EventDispatcherListener listener) {
+            listeners.remove(listener);
+        }
+
+        @Override
+        public void addBatchEventDispatchedListener(BatchEventDispatchedListener listener) {}
+
+        @Override
+        public void removeBatchEventDispatchedListener(BatchEventDispatchedListener listener) {}
+
+        @Override
+        public void onCatalystInstanceDestroyed() {}
+    }
+
     @Before
     public void setup() {
         reactContext = mock(ReactApplicationContext.class);
         catalystInstance = mock(CatalystInstance.class);
 
-        eventDispatcherMock = new EventDispatcherImpl(reactContext);
+        eventDispatcherMock = new RecordingEventDispatcher();
 
         final ReactChoreographer choreographerMock = mock(ReactChoreographer.class);
         mockedStaticReactChoreographer = Mockito.mockStatic(ReactChoreographer.class);

@@ -48,7 +48,7 @@ public class KlarnaStandaloneWebViewEventSender {
     }
 
     public void sendLoadProgressEvent(@Nullable KlarnaStandaloneWebView view, int progress) {
-        WritableMap webViewMap = buildWebViewMap(view, null);
+        WritableMap webViewMap = buildWebViewMap(view, null, null);
         webViewMap.putDouble(PARAM_NAME_PROGRESS, progress);
         WritableMap params = ArgumentsUtil.createMap(new HashMap<String, Object>() {{
             put(PARAM_NAME_PROGRESS_EVENT, webViewMap);
@@ -57,7 +57,7 @@ public class KlarnaStandaloneWebViewEventSender {
     }
 
     public void sendNavigationErrorEvent(@Nullable KlarnaStandaloneWebView view, int code, String description, @Nullable String url) {
-        WritableMap webViewMap = buildWebViewMap(view, url);
+        WritableMap webViewMap = buildWebViewMap(view, url, false);
         webViewMap.putDouble(PARAM_NAME_CODE, code);
         webViewMap.putString(PARAM_NAME_DESCRIPTION, description);
         WritableMap params = ArgumentsUtil.createMap(new HashMap<String, Object>() {{
@@ -67,7 +67,9 @@ public class KlarnaStandaloneWebViewEventSender {
     }
 
     public void sendNavigationEvent(@Nullable KlarnaStandaloneWebView view, KlarnaStandaloneWebViewEvent.Event event, String url) {
-        WritableMap webViewMap = buildWebViewMap(view, url);
+        // The page can be reported finished before its progress reaches 100.
+        Boolean loading = event == KlarnaStandaloneWebViewEvent.Event.ON_LOAD_END ? Boolean.FALSE : null;
+        WritableMap webViewMap = buildWebViewMap(view, url, loading);
         WritableMap params = ArgumentsUtil.createMap(new HashMap<String, Object>() {{
             put(PARAM_NAME_NAVIGATION_EVENT, webViewMap);
         }});
@@ -130,12 +132,12 @@ public class KlarnaStandaloneWebViewEventSender {
         }
     }
 
-    private WritableMap buildWebViewMap(KlarnaStandaloneWebView webView, String url) {
+    private WritableMap buildWebViewMap(KlarnaStandaloneWebView webView, String url, @Nullable Boolean loading) {
         return ArgumentsUtil.createMap(new HashMap<String, Object>() {{
             if (webView != null) {
                 put(PARAM_NAME_URL, url != null ? url : webView.getUrl());
                 put(PARAM_NAME_TITLE, webView.getTitle());
-                put(PARAM_NAME_LOADING, webView.getProgress() < 100);
+                put(PARAM_NAME_LOADING, loading != null ? loading : webView.getProgress() < 100);
                 put(PARAM_NAME_CAN_GO_BACK, webView.canGoBack());
                 put(PARAM_NAME_CAN_GO_FORWARD, webView.canGoForward());
             } else {

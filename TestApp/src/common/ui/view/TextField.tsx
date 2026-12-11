@@ -18,6 +18,7 @@ interface TextFieldProps {
   placeholder?: string;
   containerStyle?: StyleProp<ViewStyle>;
   labelStyle?: StyleProp<TextStyle>;
+  inputStyle?: StyleProp<TextStyle>;
   testID?: string;
 }
 
@@ -28,6 +29,7 @@ export default function TextField({
   placeholder,
   containerStyle,
   labelStyle,
+  inputStyle,
   testID,
 }: TextFieldProps) {
   const theme = useTheme();
@@ -38,7 +40,7 @@ export default function TextField({
       </Text>
       <TextInput
         autoCapitalize="none"
-        style={[styles.tokenInput, { color: theme.text }]}
+        style={[styles.tokenInput, { color: theme.text }, inputStyle]}
         placeholderTextColor={theme.placeholder}
         value={value}
         placeholder={placeholder ?? label}

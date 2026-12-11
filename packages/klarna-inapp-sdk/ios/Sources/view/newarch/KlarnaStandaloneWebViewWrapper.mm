@@ -26,6 +26,8 @@ using namespace facebook::react;
 @property (nonatomic, strong, nullable) KlarnaStandaloneWebViewLoadOptions *firstLoadOptions;
 @property (nonatomic, strong, nullable) NSURL *firstLoadURL;
 @property (nonatomic, assign) BOOL isRestartingWithoutHeaders;
+// Whether onLoadStart was sent for the current navigation: at commit, or just before the error when the load fails first.
+@property (nonatomic, assign) BOOL hasSentLoadStart;
 // Set while a load waits on shared cookies; any later load, stop, or history command clears or replaces it.
 @property (nonatomic, strong, nullable) NSObject *pendingLoad;
 // Cookies stored through setCookies since the last load; that load's shared cookie copy must not overwrite them.
@@ -34,6 +36,8 @@ using namespace facebook::react;
 @property (nonatomic, strong) NSArray<NSHTTPCookie *> *replacingCookies;
 @property (nonatomic, assign) BOOL sharedCookiesEnabled;
 @property (nonatomic, strong) NSString *theme;
+// Changes when the view is recycled, so that setCookies results from before don't reach the next component.
+@property (nonatomic, assign) NSUInteger generation;
 
 typedef void (^WebViewOperation)(WKWebView *);
 
@@ -154,6 +158,42 @@ NSString *const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
     return self;
 }
 
+// Fabric reuses the view for a new component, so the previous page and load state are dropped here.
+// _props is kept: Fabric compares the next component's view props (opacity, background,
+// accessibility) against it, which is what resets those on the reused view.
+- (void)prepareForRecycle {
+    [super prepareForRecycle];
+    [self removeKlarnaStandaloneWebView];
+    self.returnUrl = nil;
+    self.theme = nil;
+    self.sharedCookiesEnabled = NO;
+    self.pendingLoad = nil;
+    self.firstLoadOptions = nil;
+    self.firstLoadURL = nil;
+    self.isRestartingWithoutHeaders = NO;
+    self.hasSentLoadStart = NO;
+    self.storedCookies = nil;
+    self.replacingCookies = nil;
+    self.generation++;
+}
+
+- (void)removeKlarnaStandaloneWebView {
+    KlarnaStandaloneWebView *webView = self.klarnaStandaloneWebView;
+    if (webView == nil) {
+        return;
+    }
+    @try {
+        [webView removeObserver:self forKeyPath:PROPERTY_NAME_ESTIMATED_PROGRESS context:nil];
+    } @catch(NSException *exception) {
+        RCTLog(@"Could not remove the progress observer: %@", exception);
+    }
+    webView.delegate = nil;
+    webView.eventHandler = nil;
+    [webView stopLoading];
+    [webView removeFromSuperview];
+    self.klarnaStandaloneWebView = nil;
+}
+
 + (ComponentDescriptorProvider)componentDescriptorProvider
 {
     return concreteComponentDescriptorProvider<RNKlarnaStandaloneWebViewComponentDescriptor>();
@@ -166,18 +206,20 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
 
 - (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
 {
-    const auto &oldViewProps = *std::static_pointer_cast<RNKlarnaStandaloneWebViewProps const>(_props);
     const auto &newViewProps = *std::static_pointer_cast<RNKlarnaStandaloneWebViewProps const>(props);
 
-    // Stored before returnUrl is handled, so that a theme arriving together with
+    // Compared with the stored values rather than _props, which a recycled view keeps from the
+    // previous component while prepareForRecycle clears the stored values.
+    // The theme is stored before returnUrl is handled, so that a theme arriving together with
     // the first returnUrl is applied when the view is created.
-    if (oldViewProps.theme != newViewProps.theme) {
-        self.theme = [[NSString alloc] initWithUTF8String: newViewProps.theme.c_str()];
+    NSString *newTheme = [[NSString alloc] initWithUTF8String: newViewProps.theme.c_str()];
+    if (![newTheme isEqualToString:self.theme]) {
+        self.theme = newTheme;
         [self applyTheme];
     }
 
-    if (oldViewProps.returnUrl != newViewProps.returnUrl) {
-        NSString *newReturnUrl = [[NSString alloc] initWithUTF8String: newViewProps.returnUrl.c_str()];
+    NSString *newReturnUrl = [[NSString alloc] initWithUTF8String: newViewProps.returnUrl.c_str()];
+    if (![newReturnUrl isEqualToString:self.returnUrl]) {
         self.returnUrl = newReturnUrl;
         if (newReturnUrl.length > 0) {
             if (self.klarnaStandaloneWebView == nil) {
@@ -203,17 +245,32 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
 
 #pragma mark - KlarnaStandaloneWebViewDelegate methods
 
+- (void)klarnaStandaloneWebView:(KlarnaStandaloneWebView * _Nonnull)webView didStartProvisionalNavigation:(WKNavigation * _Nonnull)navigation {
+    self.hasSentLoadStart = NO;
+}
+
 - (void)klarnaStandaloneWebView:(KlarnaStandaloneWebView * _Nonnull)webView didCommit:(WKNavigation * _Nonnull)navigation {
+    [self sendLoadStartEvent:webView url:webView.url.absoluteString loading:self.klarnaStandaloneWebView.isLoading];
+}
+
+// A load that fails before it commits never sent onLoadStart.
+- (void)sendLoadStartForFailedLoad:(KlarnaStandaloneWebView * _Nonnull)webView error:(NSError * _Nonnull)error {
+    if (self.hasSentLoadStart) {
+        return;
+    }
+    [self sendLoadStartEvent:webView url:[RNMSDKNavigationErrorUtil urlStringForWebViewURL:webView.url error:error] loading:YES];
+}
+
+- (void)sendLoadStartEvent:(KlarnaStandaloneWebView * _Nonnull)webView url:(nullable NSString *)url loading:(BOOL)loading {
+    self.hasSentLoadStart = YES;
     if (_eventEmitter) {
         RCTLogInfo(@"Sending onLoadStart event");
-        // 'estimatedProgress' is a double value in range [0..1].
-        // We need to convert it to an int value in range [0..100].
         std::dynamic_pointer_cast<const RNKlarnaStandaloneWebViewEventEmitter>(_eventEmitter)
         ->onLoadStart(RNKlarnaStandaloneWebViewEventEmitter::OnLoadStart{
             .navigationEvent = {
-                .url = RNMSDKStdString(webView.url.absoluteString),
+                .url = RNMSDKStdString(url),
                 .title = RNMSDKStdString(webView.title),
-                .loading = self.klarnaStandaloneWebView.isLoading,
+                .loading = loading,
                 .canGoBack = self.klarnaStandaloneWebView.canGoBack,
                 .canGoForward = self.klarnaStandaloneWebView.canGoForward,
             }
@@ -226,16 +283,18 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
 - (void)klarnaStandaloneWebView:(KlarnaStandaloneWebView * _Nonnull)webView didFinish:(WKNavigation * _Nonnull)navigation {
     // The load headers only apply to the initial navigation, so later navigations are left alone.
     self.firstLoadOptions = nil;
+    [self sendLoadEndEvent:webView url:webView.url.absoluteString loading:NO];
+}
+
+- (void)sendLoadEndEvent:(KlarnaStandaloneWebView * _Nonnull)webView url:(nullable NSString *)url loading:(BOOL)loading {
     if (_eventEmitter) {
         RCTLogInfo(@"Sending onLoadEnd event");
-        // 'estimatedProgress' is a double value in range [0..1].
-        // We need to convert it to an int value in range [0..100].
         std::dynamic_pointer_cast<const RNKlarnaStandaloneWebViewEventEmitter>(_eventEmitter)
         ->onLoadEnd(RNKlarnaStandaloneWebViewEventEmitter::OnLoadEnd{
             .navigationEvent = {
-                .url = RNMSDKStdString(webView.url.absoluteString),
+                .url = RNMSDKStdString(url),
                 .title = RNMSDKStdString(webView.title),
-                .loading = self.klarnaStandaloneWebView.isLoading,
+                .loading = loading,
                 .canGoBack = self.klarnaStandaloneWebView.canGoBack,
                 .canGoForward = self.klarnaStandaloneWebView.canGoForward,
             }
@@ -271,6 +330,7 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
         return;
     }
     self.firstLoadOptions = nil;
+    [self sendLoadStartForFailedLoad:webView error:error];
 
     if (_eventEmitter) {
         RCTLogInfo(@"Sending onError event");
@@ -279,7 +339,7 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
             .error = {
                 .url = RNMSDKStdString([RNMSDKNavigationErrorUtil urlStringForWebViewURL:webView.url error:error]),
                 .title = RNMSDKStdString(webView.title),
-                .loading = self.klarnaStandaloneWebView.isLoading,
+                .loading = false,
                 .canGoBack = self.klarnaStandaloneWebView.canGoBack,
                 .canGoForward = self.klarnaStandaloneWebView.canGoForward,
                 .code = (int)error.code,
@@ -289,6 +349,7 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
     } else {
         RCTLogInfo(@"_eventEmitter is nil!");
     }
+    [self sendLoadEndEvent:webView url:[RNMSDKNavigationErrorUtil urlStringForWebViewURL:webView.url error:error] loading:NO];
 }
 
 - (void)klarnaStandaloneWebView:(KlarnaStandaloneWebView * _Nonnull)webView didFail:(WKNavigation * _Nonnull)navigation withError:(NSError * _Nonnull)error {
@@ -299,6 +360,7 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
         return;
     }
     self.firstLoadOptions = nil;
+    [self sendLoadStartForFailedLoad:webView error:error];
 
     if (_eventEmitter) {
         RCTLogInfo(@"Sending onError event");
@@ -307,11 +369,30 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
             .error = {
                 .url = RNMSDKStdString([RNMSDKNavigationErrorUtil urlStringForWebViewURL:webView.url error:error]),
                 .title = RNMSDKStdString(webView.title),
-                .loading = self.klarnaStandaloneWebView.isLoading,
+                .loading = false,
                 .canGoBack = self.klarnaStandaloneWebView.canGoBack,
                 .canGoForward = self.klarnaStandaloneWebView.canGoForward,
                 .code = (int)error.code,
                 .description = RNMSDKStdString([error localizedDescription])
+            }
+        });
+    } else {
+        RCTLogInfo(@"_eventEmitter is nil!");
+    }
+    [self sendLoadEndEvent:webView url:[RNMSDKNavigationErrorUtil urlStringForWebViewURL:webView.url error:error] loading:NO];
+}
+
+- (void)klarnaStandaloneWebViewWebContentProcessDidTerminate:(KlarnaStandaloneWebView * _Nonnull)webView {
+    if (_eventEmitter) {
+        RCTLogInfo(@"Sending onContentProcessDidTerminate event");
+        std::dynamic_pointer_cast<const RNKlarnaStandaloneWebViewEventEmitter>(_eventEmitter)
+        ->onContentProcessDidTerminate(RNKlarnaStandaloneWebViewEventEmitter::OnContentProcessDidTerminate{
+            .contentProcessDidTerminateEvent = {
+                .url = RNMSDKStdString(webView.url.absoluteString),
+                .title = RNMSDKStdString(webView.title),
+                .loading = webView.isLoading,
+                .canGoBack = webView.canGoBack,
+                .canGoForward = webView.canGoForward,
             }
         });
     } else {
@@ -345,7 +426,12 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
 - (void)load:(nonnull NSString *)url optionsJson:(nullable NSString *)optionsJson {
     NSURL *urlToLoad = [NSURL URLWithString:url];
     if (!([urlToLoad scheme] && [urlToLoad host] && urlToLoad)) {
-        RCTLogInfo(@"url is not a valid URL");
+        [self sendLoadError:url description:[NSString stringWithFormat:@"KlarnaStandaloneWebView: load() needs a URL with a scheme and a host (%@).", url]];
+        return;
+    }
+    // The web view is only created once returnUrl is set, so there is nothing to load the URL in yet.
+    if (self.klarnaStandaloneWebView == nil) {
+        [self sendLoadError:url description:@"KlarnaStandaloneWebView: load() was called before returnUrl was set."];
         return;
     }
     KlarnaStandaloneWebViewLoadOptions *options = [KlarnaStandaloneWebViewLoadOptions optionsWithJsonString:optionsJson];
@@ -373,6 +459,27 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
         }
     }
     [self startLoadingURL:urlToLoad options:options];
+}
+
+// Sent as onError only, since no navigation started, with code -1 as JS uses for an invalid source.
+- (void)sendLoadError:(NSString *)url description:(NSString *)description {
+    if (_eventEmitter) {
+        RCTLogInfo(@"Sending onError event");
+        std::dynamic_pointer_cast<const RNKlarnaStandaloneWebViewEventEmitter>(_eventEmitter)
+        ->onError(RNKlarnaStandaloneWebViewEventEmitter::OnError{
+            .error = {
+                .url = RNMSDKStdString(url),
+                .title = RNMSDKStdString(self.klarnaStandaloneWebView.title),
+                .loading = false,
+                .canGoBack = self.klarnaStandaloneWebView.canGoBack,
+                .canGoForward = self.klarnaStandaloneWebView.canGoForward,
+                .code = -1,
+                .description = RNMSDKStdString(description)
+            }
+        });
+    } else {
+        RCTLogInfo(@"_eventEmitter is nil!");
+    }
 }
 
 // Installs the redirect protection for this load only when it actually starts.
@@ -420,8 +527,11 @@ Class<RCTComponentViewProtocol>RNKlarnaStandaloneWebViewCls(void)
         // The web view uses the default data store, since this wrapper never turns cachingEnabled off.
         self.storedCookies = [[KlarnaStandaloneWebViewCookies cookies:self.storedCookies ?: @[] notReplacedBy:cookies] arrayByAddingObjectsFromArray:cookies];
         self.replacingCookies = [(self.replacingCookies ?: @[]) arrayByAddingObjectsFromArray:replacing];
+        NSUInteger generation = self.generation;
         [KlarnaStandaloneWebViewCookies setCookies:cookies replacing:replacing inStore:WKWebsiteDataStore.defaultDataStore.httpCookieStore completion:^{
-            [self sendSetCookiesResult:requestId error:nil];
+            if (self.generation == generation) {
+                [self sendSetCookiesResult:requestId error:nil];
+            }
         }];
     } else {
         [self sendSetCookiesResult:requestId error:@"setCookies requires iOS 11 or later."];

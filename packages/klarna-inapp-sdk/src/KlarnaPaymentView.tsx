@@ -1,12 +1,7 @@
-import React, { Component, type RefObject } from 'react';
-import type {
-  NativeMethods,
-  NativeSyntheticEvent,
-  ViewStyle,
-} from 'react-native';
+import React, { Component } from 'react';
+import type { NativeSyntheticEvent, ViewStyle } from 'react-native';
 import RNKlarnaPaymentView, {
   Commands as RNKlarnaPaymentViewCommands,
-  type RNKlarnaPaymentViewProps,
 } from './specs/KlarnaPaymentViewNativeComponent';
 
 export interface KlarnaPaymentViewProps {
@@ -54,22 +49,25 @@ export class KlarnaPaymentView extends Component<
   KlarnaPaymentViewPropsAny,
   KlarnaPaymentViewState
 > {
-  paymentViewRef: RefObject<
-    Component<RNKlarnaPaymentViewProps> & Readonly<NativeMethods>
-  >;
+  paymentViewRef = React.createRef() as React.RefObject<React.ElementRef<
+    typeof RNKlarnaPaymentView
+  > | null>;
 
   constructor(props: KlarnaPaymentViewPropsAny) {
     super(props);
     this.state = {
       nativeViewHeight: 0,
     };
-    this.paymentViewRef = React.createRef();
   }
 
   render() {
     return (
       <RNKlarnaPaymentView
-        ref={this.paymentViewRef}
+        ref={
+          this.paymentViewRef as React.Ref<
+            React.ElementRef<typeof RNKlarnaPaymentView>
+          >
+        }
         /* eslint-disable-next-line react-native/no-inline-styles */
         style={{
           width: '100%',

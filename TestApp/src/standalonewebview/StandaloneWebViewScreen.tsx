@@ -9,6 +9,7 @@ import {
   KlarnaWebViewNavigationEvent,
   KlarnaWebViewProgressEvent,
   KlarnaWebViewRenderProcessGoneEvent,
+  KlarnaWebViewContentProcessDidTerminateEvent,
   KlarnaWebViewSource,
 } from 'react-native-klarna-inapp-sdk';
 import Button from '../common/ui/view/Button';
@@ -212,6 +213,11 @@ export default function StandaloneWebViewScreen() {
         }}
         onRenderProcessGone={(event: KlarnaWebViewRenderProcessGoneEvent) => {
           logEvent('onRenderProcessGone', JSON.stringify(event));
+        }}
+        onContentProcessDidTerminate={(
+          event: KlarnaWebViewContentProcessDidTerminateEvent
+        ) => {
+          logEvent('onContentProcessDidTerminate', JSON.stringify(event));
         }}
       />
     </View>
