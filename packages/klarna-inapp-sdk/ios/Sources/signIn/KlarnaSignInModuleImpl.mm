@@ -118,7 +118,8 @@
         scope:(NSString *)scope
        market:(NSString *)market
        locale:(NSString *)locale
-tokenizationId:(NSString *)tokenizationId
+  redirectUrl:(nullable NSString *)redirectUrl
+tokenizationId:(nullable NSString *)tokenizationId
      resolver:(RCTPromiseResolveBlock)resolve
      rejecter:(RCTPromiseRejectBlock)reject {
     if (@available(iOS 13.0, *)) {
@@ -127,11 +128,30 @@ tokenizationId:(NSString *)tokenizationId
             RCTLog(@"No instance found for the given instanceId");
             reject(@"RNKlarnaSignIn", @"No instance found to initiate signIn, Init function must be called prior to this one.", nil);
         } else {
+            if (redirectUrl == nil) {
+                // No redirect URL: the deprecated sign-in completes on the instance's return URL.
+                signInData.resolver = resolve;
+                signInData.rejecter = reject;
+                [signInData.sdkInstance signInClientId: clientId
+                                                 scope: scope
+                                                market: market
+                                                locale: locale
+                                        tokenizationId: tokenizationId
+                                   presentationContext: self];
+                return;
+            }
+            // Backstop for the JS validation, which rejects a redirect URL with no scheme first.
+            NSURL *redirect = [NSURL URLWithString: redirectUrl];
+            if (redirect == nil || redirect.scheme == nil) {
+                [self rejectWithInvalidRedirectURL: reject];
+                return;
+            }
             signInData.resolver = resolve;
             signInData.rejecter = reject;
             [signInData.sdkInstance signInClientId: clientId
                                              scope: scope
                                             market: market
+                                       redirectUrl: redirect
                                             locale: locale
                                     tokenizationId: tokenizationId
                                presentationContext: self];
@@ -151,7 +171,17 @@ tokenizationId:(NSString *)tokenizationId
     NSError *errorEvent = [NSError errorWithDomain:@"com.klarnamobilesdk" code: 0001 userInfo: @{
         @"name": @"KlarnaSignInInvalidReturnUrl",
         @"message": msg,
-        @"isFatal": @"true"
+        @"isFatal": @YES
+    }];
+    rejectBlock(@"", msg, errorEvent);
+}
+
+- (void)rejectWithInvalidRedirectURL:(RCTPromiseRejectBlock) rejectBlock {
+    NSString *msg = @"Invalid redirect URL.";
+    NSError *errorEvent = [NSError errorWithDomain:@"com.klarnamobilesdk" code: 0001 userInfo: @{
+        @"name": @"KlarnaSignInInvalidRedirectUrl",
+        @"message": msg,
+        @"isFatal": @NO
     }];
     rejectBlock(@"", msg, errorEvent);
 }
@@ -200,7 +230,7 @@ tokenizationId:(NSString *)tokenizationId
             NSMutableDictionary<NSString *, id> *infoDict = [NSMutableDictionary dictionaryWithDictionary: @{
                 @"name": [KlarnaSignInEventsMapper mapSignInErrorName: error.name],
                 @"message": error.message,
-                @"isFatal": error.isFatal ? @"true" : @"false",
+                @"isFatal": @(error.isFatal),
                 @"sessionId": error.sessionId,
             }];
             NSDictionary *params = [error getParams];

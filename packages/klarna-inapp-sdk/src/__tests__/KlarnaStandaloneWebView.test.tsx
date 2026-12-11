@@ -42,6 +42,7 @@ function setUp(
     onLoadProgress: jest.fn(),
     onKlarnaMessage: jest.fn(),
     onRenderProcessGone: jest.fn(),
+    onContentProcessDidTerminate: jest.fn(),
     ...propOverrides,
   };
   const view = new KlarnaStandaloneWebView(props);
@@ -75,6 +76,10 @@ function setUp(
     renderProcessGone: (didCrash: boolean) =>
       nativeProps.onRenderProcessGone({
         nativeEvent: { renderProcessGoneEvent: { didCrash } },
+      }),
+    contentProcessDidTerminate: () =>
+      nativeProps.onContentProcessDidTerminate({
+        nativeEvent: { contentProcessDidTerminateEvent: nativeEvent },
       }),
     loadStart: () =>
       nativeProps.onLoadStart({
@@ -928,6 +933,18 @@ describe('KlarnaStandaloneWebView', () => {
     });
   });
 
+  describe('onContentProcessDidTerminate', () => {
+    it('forwards the event with the page state', () => {
+      const view = setUp();
+
+      view.contentProcessDidTerminate();
+
+      expect(view.onContentProcessDidTerminate).toHaveBeenCalledWith(
+        nativeEvent
+      );
+    });
+  });
+
   it('does not throw when no handlers are given', () => {
     const view = setUp({
       onLoadStart: undefined,
@@ -936,6 +953,7 @@ describe('KlarnaStandaloneWebView', () => {
       onLoadProgress: undefined,
       onKlarnaMessage: undefined,
       onRenderProcessGone: undefined,
+      onContentProcessDidTerminate: undefined,
     });
 
     expect(() => {
@@ -945,6 +963,7 @@ describe('KlarnaStandaloneWebView', () => {
       view.error(-2);
       view.klarnaMessage('complete', '{}');
       view.renderProcessGone(true);
+      view.contentProcessDidTerminate();
     }).not.toThrow();
   });
 

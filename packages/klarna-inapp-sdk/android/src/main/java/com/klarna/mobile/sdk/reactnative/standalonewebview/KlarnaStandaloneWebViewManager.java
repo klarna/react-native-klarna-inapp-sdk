@@ -1,5 +1,6 @@
 package com.klarna.mobile.sdk.reactnative.standalonewebview;
 
+import android.app.Activity;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
@@ -350,8 +351,9 @@ public class KlarnaStandaloneWebViewManager extends RNKlarnaStandaloneWebViewSpe
     @NonNull
     @Override
     protected KlarnaStandaloneWebView createViewInstance(@NonNull ThemedReactContext themedReactContext) {
+        Activity activity = themedReactContext.getCurrentActivity();
         KlarnaStandaloneWebView klarnaStandaloneWebView = new KlarnaStandaloneWebView(
-                /* context */ themedReactContext.getCurrentActivity(), // needs to be activity for SDK dialogs to work
+                /* context */ activity != null ? activity : themedReactContext,
                 /* attrs */ null,
                 /* defStyleAttr */ 0,
                 /* webViewClient */ klarnaStandaloneWebViewClient,

@@ -1,5 +1,12 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  StyleProp,
+  StyleSheet,
+  Text,
+  TextStyle,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import styles, { Colors, useTheme } from '../Styles';
 
 type OptionPickerProps<T extends string> = {
@@ -9,6 +16,7 @@ type OptionPickerProps<T extends string> = {
   onSelect: (value: T) => void;
   formatOption?: (value: T) => string;
   disabled?: boolean;
+  labelStyle?: StyleProp<TextStyle>;
 };
 
 export default function OptionPicker<T extends string>({
@@ -18,11 +26,14 @@ export default function OptionPicker<T extends string>({
   onSelect,
   formatOption,
   disabled = false,
+  labelStyle,
 }: OptionPickerProps<T>) {
   const theme = useTheme();
   return (
     <View style={localStyles.optionRow}>
-      <Text style={[styles.title, { color: theme.text }]}>{label}</Text>
+      <Text style={[styles.title, { color: theme.text }, labelStyle]}>
+        {label}
+      </Text>
       <View style={localStyles.optionChips}>
         {options.map((option) => {
           const isSelected = selected === option;

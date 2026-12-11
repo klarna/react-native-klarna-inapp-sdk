@@ -1,6 +1,6 @@
 {
   "name": "TestApp",
-  "version": "2.10.1",
+  "version": "2.11.0",
   "private": true,
   "scripts": {
     "android": "react-native run-android --appId com.klarna.mobile.sdk.reactnative.testapp.debug",
@@ -25,35 +25,36 @@
     "@klarna/react-native-klarna-network-core": "workspace:*",
     "@klarna/react-native-klarna-network-messaging": "workspace:*",
     "@klarna/react-native-klarna-network-payment": "workspace:*",
-    "@react-native-clipboard/clipboard": "^1.16.3",
+    "@react-native-clipboard/clipboard": "^1.17.0",
     "@react-navigation/native": "^7.1.11",
     "@react-navigation/native-stack": "^7.3.16",
-    "react": "19.2.3",
-    "react-native": "0.83.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
     "react-native-klarna-inapp-sdk": "workspace:*",
-    "react-native-safe-area-context": "^5.5.2",
-    "react-native-screens": "^4.19.0",
+    "react-native-safe-area-context": "^5.11.1",
+    "react-native-screens": "^4.30.1",
     "react-native-svg": "^15.0.0"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
     "@babel/preset-env": "^7.25.3",
     "@babel/runtime": "^7.25.0",
-    "@react-native-community/cli": "20.0.0",
-    "@react-native-community/cli-platform-android": "20.0.0",
-    "@react-native-community/cli-platform-ios": "20.0.0",
-    "@react-native/babel-preset": "0.83.0",
-    "@react-native/metro-config": "0.83.0",
-    "@react-native/typescript-config": "0.83.0",
+    "@react-native-community/cli": "20.2.0",
+    "@react-native-community/cli-platform-android": "20.2.0",
+    "@react-native-community/cli-platform-ios": "20.2.0",
+    "@react-native/babel-preset": "0.88.1",
+    "@react-native/jest-preset": "0.88.1",
+    "@react-native/metro-config": "0.88.1",
+    "@react-native/typescript-config": "0.88.1",
     "@types/jest": "^30.0.0",
     "@types/react": "^19.2.0",
     "@types/react-test-renderer": "^19.1.0",
     "babel-jest": "^30.0.0",
     "babel-plugin-module-resolver": "^5.0.0",
     "jest": "^30.0.0",
-    "react-test-renderer": "19.2.3"
+    "react-test-renderer": "19.3.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">= 22.11.0"
   }
 }

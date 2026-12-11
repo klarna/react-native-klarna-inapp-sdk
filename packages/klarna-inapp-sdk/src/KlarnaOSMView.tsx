@@ -1,6 +1,5 @@
-import React, { Component, type RefObject } from 'react';
+import React, { Component } from 'react';
 import {
-  type NativeMethods,
   type NativeSyntheticEvent,
   StyleSheet,
   type ViewStyle,
@@ -12,7 +11,6 @@ import { KlarnaRegion } from './types/common/KlarnaRegion';
 import { KlarnaTheme } from './types/common/KlarnaTheme';
 import RNKlarnaOSMView, {
   Commands as RNKlarnaOSMViewCommands,
-  type RNKlarnaOSMViewProps,
 } from './specs/KlarnaOSMViewNativeComponent';
 
 export interface KlarnaOSMViewProps {
@@ -38,9 +36,9 @@ export class KlarnaOSMView extends Component<
   KlarnaOSMViewProps,
   KlarnaOSMViewState
 > {
-  private osmViewRef: RefObject<
-    Component<RNKlarnaOSMViewProps> & Readonly<NativeMethods>
-  >;
+  private osmViewRef = React.createRef() as React.RefObject<React.ElementRef<
+    typeof RNKlarnaOSMView
+  > | null>;
   private isOSMViewReady = false;
   private hasError = false;
 
@@ -49,7 +47,6 @@ export class KlarnaOSMView extends Component<
     this.state = {
       nativeViewHeight: 0,
     };
-    this.osmViewRef = React.createRef();
   }
 
   componentDidUpdate(prevProps: KlarnaOSMViewProps) {
@@ -76,7 +73,9 @@ export class KlarnaOSMView extends Component<
   render() {
     return (
       <RNKlarnaOSMView
-        ref={this.osmViewRef}
+        ref={
+          this.osmViewRef as React.Ref<React.ElementRef<typeof RNKlarnaOSMView>>
+        }
         style={[
           styles.container,
           this.props.style,

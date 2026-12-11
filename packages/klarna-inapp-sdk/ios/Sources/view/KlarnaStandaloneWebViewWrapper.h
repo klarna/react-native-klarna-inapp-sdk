@@ -21,6 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) RCTDirectEventBlock onLoadProgress;
 @property (nonatomic, copy) RCTDirectEventBlock onKlarnaMessage;
 @property (nonatomic, copy) RCTDirectEventBlock onSetCookiesResult;
+@property (nonatomic, copy) RCTDirectEventBlock onContentProcessDidTerminate;
 
 @property (nonatomic, strong) NSString* returnUrl;
 @property (nonatomic, strong) NSString* theme;

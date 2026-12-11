@@ -5,7 +5,7 @@
 #import <react/renderer/components/KlarnaNetworkPaymentSpec/Props.h>
 #import <react/renderer/components/KlarnaNetworkPaymentSpec/RCTComponentViewHelpers.h>
 #import "RCTFabricComponentsPlugins.h"
-#import "RCTConversions.h"
+#import <React/RCTConversions.h>
 // Framework form resolves under use_frameworks!; quoted form is the headermap fallback for static builds.
 #if __has_include(<react_native_klarna_network_payment/react_native_klarna_network_payment-Swift.h>)
 #import <react_native_klarna_network_payment/react_native_klarna_network_payment-Swift.h>

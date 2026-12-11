@@ -1,9 +1,5 @@
-import React, { Component, type RefObject } from 'react';
-import type {
-  NativeMethods,
-  NativeSyntheticEvent,
-  ViewStyle,
-} from 'react-native';
+import React, { Component } from 'react';
+import type { NativeSyntheticEvent, ViewStyle } from 'react-native';
 import type { KlarnaMobileSDKError } from './types/common/KlarnaMobileSDKError';
 import type { KlarnaEnvironment } from './types/common/KlarnaEnvironment';
 import type { KlarnaRegion } from './types/common/KlarnaRegion';
@@ -11,9 +7,7 @@ import type { KlarnaExpressCheckoutSessionOptions } from './types/common/KlarnaE
 import type { KlarnaButtonTheme } from './types/button/KlarnaButtonTheme';
 import type { KlarnaButtonShape } from './types/button/KlarnaButtonShape';
 import type { KlarnaButtonStyle } from './types/button/KlarnaButtonStyle';
-import RNKlarnaExpressCheckoutView, {
-  type RNKlarnaExpressCheckoutViewProps,
-} from './specs/KlarnaExpressCheckoutViewNativeComponent';
+import RNKlarnaExpressCheckoutView from './specs/KlarnaExpressCheckoutViewNativeComponent';
 
 export interface KlarnaExpressCheckoutAuthorizationResponse {
   readonly showForm: boolean;
@@ -66,22 +60,25 @@ export class KlarnaExpressCheckoutView extends Component<
   KlarnaExpressCheckoutViewProps,
   KlarnaExpressCheckoutViewState
 > {
-  viewRef: RefObject<
-    Component<RNKlarnaExpressCheckoutViewProps> & Readonly<NativeMethods>
-  >;
+  viewRef = React.createRef() as React.RefObject<React.ElementRef<
+    typeof RNKlarnaExpressCheckoutView
+  > | null>;
 
   constructor(props: KlarnaExpressCheckoutViewProps) {
     super(props);
     this.state = {
       nativeViewHeight: 0,
     };
-    this.viewRef = React.createRef();
   }
 
   render() {
     return (
       <RNKlarnaExpressCheckoutView
-        ref={this.viewRef}
+        ref={
+          this.viewRef as React.Ref<
+            React.ElementRef<typeof RNKlarnaExpressCheckoutView>
+          >
+        }
         /* eslint-disable-next-line react-native/no-inline-styles */
         style={{
           width: '100%',

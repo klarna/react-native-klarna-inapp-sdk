@@ -17,6 +17,8 @@ typedef void (^WebViewOperation)(WKWebView *);
 @property (nonatomic, strong, nullable) KlarnaStandaloneWebViewLoadOptions *firstLoadOptions;
 @property (nonatomic, strong, nullable) NSURL *firstLoadURL;
 @property (nonatomic, assign) BOOL isRestartingWithoutHeaders;
+// Whether onLoadStart was sent for the current navigation: at commit, or just before the error when the load fails first.
+@property (nonatomic, assign) BOOL hasSentLoadStart;
 // Set while a load waits on shared cookies; any later load, stop, or history command clears or replaces it.
 @property (nonatomic, strong, nullable) NSObject *pendingLoad;
 // Cookies stored through setCookies since the last load; that load's shared cookie copy must not overwrite them.
@@ -33,6 +35,9 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
 
 - (id)init {
     self = [super init];
+    if (self) {
+        _bounces = YES;
+    }
     return self;
 }
 
@@ -88,7 +93,14 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
     [self applyTheme];
 }
 
+// Stored, because React Native can set bounces before returnUrl, while there is no web view to apply it to.
 - (void)setBounces:(BOOL)bounces {
+    _bounces = bounces;
+    [self applyBounces];
+}
+
+- (void)applyBounces {
+    BOOL bounces = self.bounces;
     WebViewOperation setBounces = ^(WKWebView *webView) {
         webView.scrollView.bounces = bounces;
     };
@@ -110,6 +122,7 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
 
     [self addSubview:self.klarnaStandaloneWebView];
     [self setWebViewBackgroundToTransparent];
+    [self applyBounces];
 
     [NSLayoutConstraint activateConstraints:[[NSArray alloc] initWithObjects:
                                              [self.klarnaStandaloneWebView.topAnchor constraintEqualToAnchor:self.topAnchor],
@@ -151,7 +164,12 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
 - (void)load:(nonnull NSString *)url optionsJson:(nullable NSString *)optionsJson {
     NSURL *urlToLoad = [NSURL URLWithString:url];
     if (!([urlToLoad scheme] && [urlToLoad host] && urlToLoad)) {
-        RCTLogInfo(@"url is not a valid URL");
+        [self sendLoadError:url description:[NSString stringWithFormat:@"KlarnaStandaloneWebView: load() needs a URL with a scheme and a host (%@).", url]];
+        return;
+    }
+    // The web view is only created once returnUrl is set, so there is nothing to load the URL in yet.
+    if (self.klarnaStandaloneWebView == nil) {
+        [self sendLoadError:url description:@"KlarnaStandaloneWebView: load() was called before returnUrl was set."];
         return;
     }
     KlarnaStandaloneWebViewLoadOptions *options = [KlarnaStandaloneWebViewLoadOptions optionsWithJsonString:optionsJson];
@@ -179,6 +197,22 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
         }
     }
     [self startLoadingURL:urlToLoad options:options];
+}
+
+// Sent as onError only, since no navigation started, with code -1 as JS uses for an invalid source.
+- (void)sendLoadError:(NSString *)url description:(NSString *)description {
+    if (!self.onError) {
+        RCTLog(@"Missing 'onError' callback prop.");
+        return;
+    }
+    NSMutableDictionary<NSString *, id> *event = [self webViewDict:self.klarnaStandaloneWebView];
+    [event addEntriesFromDictionary:@{
+        @"url": url ?: @"",
+        @"loading": @NO,
+        @"code": @(-1),
+        @"description": description,
+    }];
+    self.onError(@{@"error": event});
 }
 
 // Installs the redirect protection for this load only when it actually starts.
@@ -249,24 +283,55 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
 
 #pragma mark - KlarnaStandaloneWebViewDelegate methods
 
+- (void)klarnaStandaloneWebView:(KlarnaStandaloneWebView * _Nonnull)webView didStartProvisionalNavigation:(WKNavigation * _Nonnull)navigation {
+    self.hasSentLoadStart = NO;
+}
+
 - (void)klarnaStandaloneWebView:(KlarnaStandaloneWebView * _Nonnull)webView didCommit:(WKNavigation * _Nonnull)navigation {
+    [self sendLoadStartEvent:[self webViewDict:webView]];
+}
+
+// A load that fails before it commits never sent onLoadStart.
+- (void)sendLoadStartForFailedLoad:(KlarnaStandaloneWebView * _Nonnull)webView error:(NSError * _Nonnull)error {
+    if (self.hasSentLoadStart) {
+        return;
+    }
+    NSMutableDictionary<NSString *, id> *event = [self webViewDict:webView];
+    event[@"url"] = [RNMSDKNavigationErrorUtil urlStringForWebViewURL:webView.url error:error];
+    event[@"loading"] = @YES;
+    [self sendLoadStartEvent:event];
+}
+
+- (void)sendLoadStartEvent:(NSDictionary<NSString *, id> *)event {
+    self.hasSentLoadStart = YES;
     if (!self.onLoadStart) {
         RCTLog(@"Missing 'onLoadStart' callback prop.");
         return;
     }
-    NSMutableDictionary<NSString *, id> *event = [self webViewDict:webView];
     self.onLoadStart(@{@"navigationEvent": event});
 }
 
 - (void)klarnaStandaloneWebView:(KlarnaStandaloneWebView * _Nonnull)webView didFinish:(WKNavigation * _Nonnull)navigation {
     // The load headers only apply to the initial navigation, so later navigations are left alone.
     self.firstLoadOptions = nil;
+    NSMutableDictionary<NSString *, id> *event = [self webViewDict:webView];
+    event[@"loading"] = @NO;
+    [self sendLoadEndEvent:event];
+}
+
+- (void)sendLoadEndEvent:(NSDictionary<NSString *, id> *)event {
     if (!self.onLoadEnd) {
         RCTLog(@"Missing 'onLoadEnd' callback prop.");
         return;
     }
-    NSMutableDictionary<NSString *, id> *event = [self webViewDict:webView];
     self.onLoadEnd(@{@"navigationEvent": event});
+}
+
+- (void)sendLoadEndForFailedLoad:(KlarnaStandaloneWebView * _Nonnull)webView error:(NSError * _Nonnull)error {
+    NSMutableDictionary<NSString *, id> *event = [self webViewDict:webView];
+    event[@"url"] = [RNMSDKNavigationErrorUtil urlStringForWebViewURL:webView.url error:error];
+    event[@"loading"] = @NO;
+    [self sendLoadEndEvent:event];
 }
 
 - (void)klarnaStandaloneWebView:(KlarnaStandaloneWebView * _Nonnull)webView decidePolicyFor:(WKNavigationAction * _Nonnull)navigationAction decisionHandler:(void (^ _Nonnull)(WKNavigationActionPolicy))decisionHandler {
@@ -295,12 +360,14 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
         return;
     }
     self.firstLoadOptions = nil;
+    [self sendLoadStartForFailedLoad:webView error:error];
 
-    if (!self.onError) {
+    if (self.onError) {
+        self.onError(@{@"error": [self errorDict:webView error:error]});
+    } else {
         RCTLog(@"Missing 'onError' callback prop.");
-        return;
     }
-    self.onError(@{@"error": [self errorDict:webView error:error]});
+    [self sendLoadEndForFailedLoad:webView error:error];
 }
 
 - (void)klarnaStandaloneWebView:(KlarnaStandaloneWebView * _Nonnull)webView didFail:(WKNavigation * _Nonnull)navigation withError:(NSError * _Nonnull)error {
@@ -311,12 +378,22 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
         return;
     }
     self.firstLoadOptions = nil;
+    [self sendLoadStartForFailedLoad:webView error:error];
 
-    if (!self.onError) {
+    if (self.onError) {
+        self.onError(@{@"error": [self errorDict:webView error:error]});
+    } else {
         RCTLog(@"Missing 'onError' callback prop.");
+    }
+    [self sendLoadEndForFailedLoad:webView error:error];
+}
+
+- (void)klarnaStandaloneWebViewWebContentProcessDidTerminate:(KlarnaStandaloneWebView * _Nonnull)webView {
+    if (!self.onContentProcessDidTerminate) {
+        RCTLog(@"Missing 'onContentProcessDidTerminate' callback prop.");
         return;
     }
-    self.onError(@{@"error": [self errorDict:webView error:error]});
+    self.onContentProcessDidTerminate(@{@"contentProcessDidTerminateEvent": [self webViewDict:webView]});
 }
 
 #pragma mark - KlarnaEventHandler methods
@@ -358,7 +435,7 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
     }
 }
 
-- (NSMutableDictionary<NSString *, id> *)webViewDict:(KlarnaStandaloneWebView * _Nonnull)webView {
+- (NSMutableDictionary<NSString *, id> *)webViewDict:(KlarnaStandaloneWebView * _Nullable)webView {
     NSDictionary *event = @{
         @"url": webView.url.absoluteString ?: @"",
         @"title": webView.title ?: @"",
@@ -373,6 +450,7 @@ NSString * const PROPERTY_NAME_ESTIMATED_PROGRESS = @"estimatedProgress";
     NSMutableDictionary<NSString *, id> *event = [self webViewDict:webView];
     [event addEntriesFromDictionary:@{
             @"url": [RNMSDKNavigationErrorUtil urlStringForWebViewURL:webView.url error:error],
+            @"loading": @NO,
             @"code": @(error.code),
             @"description": error.localizedDescription ?: @"",
         }];

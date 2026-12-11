@@ -18,6 +18,7 @@ export interface Spec extends TurboModule {
     scope: string,
     market: string,
     locale: string,
+    redirectUrl: string | null,
     tokenizationId?: string
   ): Promise<KlarnaProductEvent>;
 }

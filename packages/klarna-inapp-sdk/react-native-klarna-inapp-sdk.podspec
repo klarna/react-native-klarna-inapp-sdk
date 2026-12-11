@@ -42,7 +42,7 @@ Pod::Spec.new do |s|
     end
   end
 
-  s.dependency 'KlarnaMobileSDK', '2.16.1'
+  s.dependency 'KlarnaMobileSDK', '2.18.0'
 
   s.test_spec 'Tests' do |ts|
     ts.source_files = 'ios/Tests/**/*.{h,m,mm,swift}'
