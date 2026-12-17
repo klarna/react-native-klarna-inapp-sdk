@@ -10,15 +10,46 @@ import type { KlarnaButtonStyle } from './types/button/KlarnaButtonStyle';
 import RNKlarnaExpressCheckoutView from './specs/KlarnaExpressCheckoutViewNativeComponent';
 
 export interface KlarnaExpressCheckoutAuthorizationResponse {
+  /**
+   * Indicates whether the payment is still available for authorization.
+   */
   readonly showForm: boolean;
+  /**
+   * Indicates whether the payment was approved.
+   */
   readonly approved: boolean;
+  /**
+   * Indicates whether the session requires finalization.
+   */
   readonly finalizedRequired: boolean;
+  /**
+   * The client token for the session, if applicable, intended to be used for finalization.
+   */
   readonly clientToken: string;
+  /**
+   * The authorization token for the payment, if applicable.
+   */
   readonly authorizationToken: string;
+  /**
+   * The ID of the Klarna Payments session.
+   */
   readonly sessionId: string;
+  /**
+   * Shipping address collected during the session, if applicable.
+   */
   readonly collectedShippingAddress: string;
+  /**
+   * Merchant references provided in the session creation.
+   */
   readonly merchantReference1: string;
+  /**
+   * Additional merchant reference provided in the session creation.
+   */
   readonly merchantReference2: string;
+  /**
+   * The identifiers of the payment method categories of the session, or an empty array if there are none.
+   */
+  readonly paymentMethodCategories: ReadonlyArray<string>;
 }
 
 export interface KlarnaExpressCheckoutViewProps {
@@ -122,6 +153,7 @@ export class KlarnaExpressCheckoutView extends Component<
                 readonly collectedShippingAddress: string;
                 readonly merchantReference1: string;
                 readonly merchantReference2: string;
+                readonly paymentMethodCategories: ReadonlyArray<string>;
               }>;
             }>
           >

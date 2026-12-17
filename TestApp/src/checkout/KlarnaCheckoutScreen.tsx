@@ -98,7 +98,7 @@ export default function KlarnaCheckoutScreen(): React.JSX.Element {
         <KlarnaCheckoutView
           ref={checkoutViewRef}
           style={styles.columnItemFill}
-          returnUrl={'returnUrl://'}
+          returnUrl={'test-app://'}
           onEvent={(klarnaProductEvent) => {
             onEvent(JSON.stringify(klarnaProductEvent));
           }}

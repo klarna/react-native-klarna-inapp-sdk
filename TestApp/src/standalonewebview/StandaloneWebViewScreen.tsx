@@ -193,7 +193,7 @@ export default function StandaloneWebViewScreen() {
         style={{
           flex: 1,
         }}
-        returnUrl={'returnUrl://'}
+        returnUrl={'test-app://'}
         source={source}
         theme={webViewTheme === 'unset' ? undefined : webViewTheme}
         onLoadStart={(event: KlarnaWebViewNavigationEvent) => {

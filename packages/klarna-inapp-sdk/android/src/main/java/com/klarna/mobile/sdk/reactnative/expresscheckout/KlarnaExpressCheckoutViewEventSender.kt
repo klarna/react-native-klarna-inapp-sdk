@@ -30,7 +30,8 @@ internal class KlarnaExpressCheckoutViewEventSender(
             "sessionId" to (response.sessionId ?: ""),
             "collectedShippingAddress" to (response.collectedShippingAddress ?: ""),
             "merchantReference1" to (response.merchantReference1 ?: ""),
-            "merchantReference2" to (response.merchantReference2 ?: "")
+            "merchantReference2" to (response.merchantReference2 ?: ""),
+            "paymentMethodCategories" to ArgumentsUtil.createArray(response.paymentMethodCategories ?: emptyList<String>())
         )
         val authorizationResponseMap = ArgumentsUtil.createMap(responseMap)
         val params = ArgumentsUtil.createMap(

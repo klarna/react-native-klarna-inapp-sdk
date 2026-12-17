@@ -26,6 +26,7 @@ import KlarnaPayments
             "collectedShippingAddress": response.collectedShippingAddress ?? "",
             "merchantReference1": response.merchantReference1 ?? "",
             "merchantReference2": response.merchantReference2 ?? "",
+            "paymentMethodCategories": response.paymentMethodCategories ?? [],
         ]
         onAuthorizedHandler?(responseDict)
     }

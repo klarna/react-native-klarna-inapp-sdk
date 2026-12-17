@@ -106,6 +106,7 @@ Class<RCTComponentViewProtocol> RNKlarnaExpressCheckoutViewCls(void)
                     .collectedShippingAddress = RNMSDKStdString([response objectForKey:@"collectedShippingAddress"]),
                     .merchantReference1 = RNMSDKStdString([response objectForKey:@"merchantReference1"]),
                     .merchantReference2 = RNMSDKStdString([response objectForKey:@"merchantReference2"]),
+                    .paymentMethodCategories = RNMSDKStdStringVector([response objectForKey:@"paymentMethodCategories"]),
                 }
             });
         }

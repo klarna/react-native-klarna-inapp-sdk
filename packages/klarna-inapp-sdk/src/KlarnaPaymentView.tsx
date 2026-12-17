@@ -6,7 +6,12 @@ import RNKlarnaPaymentView, {
 
 export interface KlarnaPaymentViewProps {
   style: ViewStyle;
-  readonly category: string;
+  /**
+   * The payment method category to render. Leave it out, or pass an empty string, for none.
+   * It can be changed at any time: load, reauthorize and finalize use the category the view has
+   * when they're called, and authorize authorizes what the last load rendered.
+   */
+  readonly category?: string;
   readonly returnUrl: string;
   readonly onInitialized: () => void;
   readonly onLoaded: () => void;
@@ -26,7 +31,7 @@ export interface KlarnaPaymentViewProps {
 
 interface KlarnaReactPaymentViewOldProps {
   style: ViewStyle;
-  readonly category: string;
+  readonly category?: string;
   readonly returnUrl?: string;
   readonly onInitialized?: (event: any) => void;
   readonly onLoaded?: (event: any) => void;

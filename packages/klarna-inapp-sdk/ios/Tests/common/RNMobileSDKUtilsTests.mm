@@ -32,6 +32,39 @@
     XCTAssertTrue(RNMSDKStdString(@42).empty());
 }
 
+#pragma mark - RNMSDKStdStringVector Tests
+
+- (void)test_stdStringVector_returnsEmptyVectorForNil {
+    XCTAssertTrue(RNMSDKStdStringVector(nil).empty());
+}
+
+- (void)test_stdStringVector_returnsEmptyVectorForNonArrayValue {
+    // A bridged dictionary can hold NSNull or another type where an array is expected.
+    XCTAssertTrue(RNMSDKStdStringVector([NSNull null]).empty());
+    XCTAssertTrue(RNMSDKStdStringVector(@"pay_now").empty());
+}
+
+- (void)test_stdStringVector_returnsEmptyVectorForEmptyArray {
+    XCTAssertTrue(RNMSDKStdStringVector(@[]).empty());
+}
+
+- (void)test_stdStringVector_convertsStringsInOrder {
+    std::vector<std::string> strings = RNMSDKStdStringVector(@[@"pay_now", @"pay_later", @"åäö"]);
+
+    XCTAssertEqual(strings.size(), 3u);
+    XCTAssertEqual(strings[0], "pay_now");
+    XCTAssertEqual(strings[1], "pay_later");
+    XCTAssertEqual(strings[2], "åäö");
+}
+
+- (void)test_stdStringVector_leavesOutItemsThatAreNotStrings {
+    std::vector<std::string> strings = RNMSDKStdStringVector(@[@"pay_now", [NSNull null], @42, @"pay_later"]);
+
+    XCTAssertEqual(strings.size(), 2u);
+    XCTAssertEqual(strings[0], "pay_now");
+    XCTAssertEqual(strings[1], "pay_later");
+}
+
 #pragma mark - RNMSDKNavigationErrorUtil Tests
 
 - (void)test_urlString_prefersFailingUrlOverWebViewUrl {

@@ -11,7 +11,9 @@ export default function PaymentsScreen() {
 
   const [clientToken, setClientToken] = useState(authToken);
 
-  const paymentMethods = [
+  // A null category renders the view without one.
+  const paymentMethods: Array<string | null> = [
+    null,
     'klarna',
     'pay_now',
     'pay_later',
@@ -30,7 +32,7 @@ export default function PaymentsScreen() {
         defaultValue={clientToken}
         placeholder="Set client token here..."
         multiline={true}
-        blurOnSubmit={true}
+        submitBehavior={'blurAndSubmit'}
         {...testProps('setTokenInput')}
         onChangeText={(text) => {
           setClientToken(text);
@@ -49,9 +51,10 @@ export default function PaymentsScreen() {
         {paymentMethods.map((paymentMethod) => {
           return (
             <PaymentsContainer
-              key={paymentMethod}
+              key={paymentMethod ?? 'no_category'}
               clientToken={clientToken}
-              paymentMethodName={paymentMethod}
+              paymentMethodName={paymentMethod ?? 'no_category'}
+              category={paymentMethod ?? undefined}
             />
           );
         })}

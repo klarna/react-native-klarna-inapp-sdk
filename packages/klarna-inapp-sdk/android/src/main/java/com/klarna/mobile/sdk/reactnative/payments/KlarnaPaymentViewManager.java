@@ -147,9 +147,11 @@ public class KlarnaPaymentViewManager extends RNKlarnaPaymentViewSpec<PaymentVie
 
     @ReactProp(name = "category")
     @Override
-    public void setCategory(PaymentViewWrapper view, String category) {
-        if (!Objects.equals(category, view.paymentView.getCategory())) {
-            view.paymentView.setCategory(category);
+    public void setCategory(PaymentViewWrapper view, @Nullable String category) {
+        // JS sends an empty string when no category is set.
+        String newCategory = category != null && !category.isEmpty() ? category : null;
+        if (!Objects.equals(newCategory, view.paymentView.getCategory())) {
+            view.paymentView.setCategory(newCategory);
         }
     }
 

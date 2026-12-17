@@ -380,6 +380,7 @@
         @"collectedShippingAddress": @"",
         @"merchantReference1":       @"ref1",
         @"merchantReference2":       @"ref2",
+        @"paymentMethodCategories":  @[@"pay_now", @"pay_later"],
     };
 
     [self simulateAuthorizedEvent:authResponse];
@@ -394,6 +395,7 @@
     XCTAssertEqualObjects(result[@"finalizedRequired"],  @NO);
     XCTAssertEqualObjects(result[@"merchantReference1"], @"ref1");
     XCTAssertEqualObjects(result[@"merchantReference2"], @"ref2");
+    XCTAssertEqualObjects(result[@"paymentMethodCategories"], (@[@"pay_now", @"pay_later"]));
 }
 
 - (void)test_onAuthorized_withNilCallback_doesNotCrash {

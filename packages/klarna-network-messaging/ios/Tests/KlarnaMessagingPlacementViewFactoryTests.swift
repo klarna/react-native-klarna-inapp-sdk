@@ -44,11 +44,7 @@ class KlarnaMessagingPlacementViewFactoryTests: XCTestCase {
             amount: 1000,
             currency: "USD"
         )
-        if case .creditPromotionBadge = config {
-            // expected
-        } else {
-            XCTFail("Expected .creditPromotionBadge case, got \(config)")
-        }
+        XCTAssertEqual(config, .creditPromotionBadge(amount: 1000, currency: "USD", theme: .light))
     }
 
     func testMakeConfiguration_autoSizeReturnsAutoSizeVariant() {
@@ -58,11 +54,7 @@ class KlarnaMessagingPlacementViewFactoryTests: XCTestCase {
             amount: 2000,
             currency: "EUR"
         )
-        if case .creditPromotionAutoSize = config {
-            // expected
-        } else {
-            XCTFail("Expected .creditPromotionAutoSize case, got \(config)")
-        }
+        XCTAssertEqual(config, .creditPromotionAutoSize(amount: 2000, currency: "EUR", theme: .dark))
     }
 
     func testMakeConfiguration_unknownDefaultsToAutoSize() {
@@ -72,11 +64,7 @@ class KlarnaMessagingPlacementViewFactoryTests: XCTestCase {
             amount: 500,
             currency: "SEK"
         )
-        if case .creditPromotionAutoSize = config {
-            // expected
-        } else {
-            XCTFail("Expected .creditPromotionAutoSize fallback, got \(config)")
-        }
+        XCTAssertEqual(config, .creditPromotionAutoSize(amount: 500, currency: "SEK", theme: .automatic))
     }
 
     func testMakeConfiguration_emptyDefaultsToAutoSize() {
@@ -86,11 +74,7 @@ class KlarnaMessagingPlacementViewFactoryTests: XCTestCase {
             amount: 0,
             currency: "GBP"
         )
-        if case .creditPromotionAutoSize = config {
-            // expected
-        } else {
-            XCTFail("Expected .creditPromotionAutoSize fallback for empty string, got \(config)")
-        }
+        XCTAssertEqual(config, .creditPromotionAutoSize(amount: 0, currency: "GBP", theme: .automatic))
     }
 
     func testMakeConfiguration_nilThemeFlowsThroughToConfiguration() {
@@ -102,11 +86,7 @@ class KlarnaMessagingPlacementViewFactoryTests: XCTestCase {
             amount: 1000,
             currency: "USD"
         )
-        if case .creditPromotionAutoSize(_, _, let theme) = autoSizeConfig {
-            XCTAssertNil(theme)
-        } else {
-            XCTFail("Expected .creditPromotionAutoSize, got \(autoSizeConfig)")
-        }
+        XCTAssertEqual(autoSizeConfig, .creditPromotionAutoSize(amount: 1000, currency: "USD", theme: nil))
 
         let badgeConfig = KlarnaMessagingPlacementViewFactory.makeConfiguration(
             placementType: badge,
@@ -114,11 +94,7 @@ class KlarnaMessagingPlacementViewFactoryTests: XCTestCase {
             amount: 1000,
             currency: "USD"
         )
-        if case .creditPromotionBadge(_, _, let theme) = badgeConfig {
-            XCTAssertNil(theme)
-        } else {
-            XCTFail("Expected .creditPromotionBadge, got \(badgeConfig)")
-        }
+        XCTAssertEqual(badgeConfig, .creditPromotionBadge(amount: 1000, currency: "USD", theme: nil))
     }
 
     func testMakeConfiguration_explicitThemeFlowsThroughToConfiguration() {
@@ -128,11 +104,18 @@ class KlarnaMessagingPlacementViewFactoryTests: XCTestCase {
             amount: 1000,
             currency: "USD"
         )
-        if case .creditPromotionAutoSize(_, _, let theme) = config {
-            XCTAssertEqual(theme, .dark)
-        } else {
-            XCTFail("Expected .creditPromotionAutoSize, got \(config)")
-        }
+        XCTAssertEqual(config, .creditPromotionAutoSize(amount: 1000, currency: "USD", theme: .dark))
+    }
+
+    func testMakeConfiguration_largeAmountIsNotTruncated() {
+        // Amounts arrive from JS as Int64; values above Int32.max must survive the Int conversion.
+        let config = KlarnaMessagingPlacementViewFactory.makeConfiguration(
+            placementType: autoSize,
+            theme: nil,
+            amount: 9_999_999_999,
+            currency: "JPY"
+        )
+        XCTAssertEqual(config, .creditPromotionAutoSize(amount: 9_999_999_999, currency: "JPY", theme: nil))
     }
 
     func testMakeConfiguration_caseSensitiveOnBadge() {
@@ -143,11 +126,7 @@ class KlarnaMessagingPlacementViewFactoryTests: XCTestCase {
             amount: 100,
             currency: "NOK"
         )
-        if case .creditPromotionAutoSize = config {
-            // expected
-        } else {
-            XCTFail("Expected .creditPromotionAutoSize for lowercase input, got \(config)")
-        }
+        XCTAssertEqual(config, .creditPromotionAutoSize(amount: 100, currency: "NOK", theme: .automatic))
     }
 
     // MARK: - createPlacementView
