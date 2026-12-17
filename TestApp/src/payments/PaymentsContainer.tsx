@@ -11,6 +11,7 @@ import Button from '../common/ui/view/Button';
 interface PaymentsContainerProps {
   clientToken: string;
   paymentMethodName: string;
+  category?: string;
 }
 
 export default function PaymentsContainer(props: PaymentsContainerProps) {
@@ -84,8 +85,8 @@ export default function PaymentsContainer(props: PaymentsContainerProps) {
           <KlarnaPaymentView
             ref={paymentViewRef}
             style={styles.paymentView}
-            category={props.paymentMethodName}
-            returnUrl={'returnUrl://'}
+            category={props.category}
+            returnUrl={'test-app://'}
             onInitialized={() => {
               onEvent('onInitialized');
             }}

@@ -38,6 +38,7 @@ export interface RNKlarnaExpressCheckoutViewProps extends ViewProps {
         readonly collectedShippingAddress: string;
         readonly merchantReference1: string;
         readonly merchantReference2: string;
+        readonly paymentMethodCategories: string[];
       }>;
     }>
   >;

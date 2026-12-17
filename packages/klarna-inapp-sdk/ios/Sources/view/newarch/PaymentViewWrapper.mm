@@ -27,17 +27,17 @@ using namespace facebook::react;
 
 #pragma mark - React Native Overrides
 
-- (void) initializeActualPaymentView:(NSString*)category withReturnUrl:(NSString*)returnUrl {
-    if (returnUrl.length > 0) {
-        self.actualPaymentView = [[KlarnaPaymentView alloc] initWithCategory:category returnUrl:[NSURL URLWithString:returnUrl]  eventListener:self];
-    } else {
-        self.actualPaymentView = [[KlarnaPaymentView alloc] initWithCategory:category eventListener:self];
-    }
+- (KlarnaPaymentView *)createActualPaymentView {
+    // The category and return URL props arrive later in updateProps and are set on the view then.
+    return [[KlarnaPaymentView alloc] initWithCategory:nil eventListener:self];
+}
+
+- (void) initializeActualPaymentView {
+    self.actualPaymentView = [self createActualPaymentView];
     self.actualPaymentView.translatesAutoresizingMaskIntoConstraints = NO;
-        
-    
+
     [self addSubview:self.actualPaymentView];
-    
+
     [NSLayoutConstraint activateConstraints:[[NSArray alloc] initWithObjects:
                                              [self.actualPaymentView.topAnchor constraintEqualToAnchor:self.topAnchor],
                                              [self.actualPaymentView.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
@@ -165,9 +165,9 @@ using namespace facebook::react;
     if (self) {
         static const auto defaultProps = std::make_shared<const RNKlarnaPaymentViewProps>();
         _props = defaultProps;
-        
+        [self initializeActualPaymentView];
     }
-    
+
     return self;
 }
 
@@ -185,25 +185,18 @@ Class<RCTComponentViewProtocol> RNKlarnaPaymentViewCls(void)
 {
     const auto &oldViewProps = *std::static_pointer_cast<RNKlarnaPaymentViewProps const>(_props);
     const auto &newViewProps = *std::static_pointer_cast<RNKlarnaPaymentViewProps const>(props);
-    
-    if (self.actualPaymentView == nil && newViewProps.category.length() > 0) {
-        NSString * categoryConver = [[NSString alloc] initWithUTF8String: newViewProps.category.c_str()];
-        NSString * returnUrlConver = [[NSString alloc] initWithUTF8String: newViewProps.returnUrl.c_str()];
-        [self initializeActualPaymentView:categoryConver withReturnUrl:returnUrlConver];
-    } else {
-        if (oldViewProps.category != newViewProps.category) {
-                NSString * categoryConver = [[NSString alloc] initWithUTF8String: newViewProps.category.c_str()];
-        //        not supported
-        //        self.actualPaymentView.category = newViewProps.category
-        }
-        
-        if (oldViewProps.returnUrl != newViewProps.returnUrl) {
-            NSString * returnUrlConver = [[NSString alloc] initWithUTF8String: newViewProps.returnUrl.c_str()];
-            self.actualPaymentView.returnURL = [NSURL URLWithString:returnUrlConver];
-        }
+
+    if (oldViewProps.category != newViewProps.category) {
+        NSString *category = [[NSString alloc] initWithUTF8String:newViewProps.category.c_str()];
+        // JS sends an empty string when no category is set.
+        self.actualPaymentView.category = category.length > 0 ? category : nil;
     }
-    
-    
+
+    if (oldViewProps.returnUrl != newViewProps.returnUrl) {
+        NSString *returnUrl = [[NSString alloc] initWithUTF8String:newViewProps.returnUrl.c_str()];
+        self.actualPaymentView.returnURL = returnUrl.length > 0 ? [NSURL URLWithString:returnUrl] : nil;
+    }
+
     [super updateProps:props oldProps:oldProps];
 }
 

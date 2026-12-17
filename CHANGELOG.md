@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.0] - 2026-12-16
+
+- Updated the native iOS SDK version to 2.19.1
+- Updated the native Android SDK version to 2.19.0
+- The payment category is now optional in `KlarnaPaymentView`, and its `category` prop takes `string | undefined`. Leave it out, or pass an empty string, for no category. The category can be changed at any time, and the new category applies at the next load.
+- Klarna Express Checkout's `KlarnaExpressCheckoutAuthorizationResponse` now includes the session's payment method categories in the new `paymentMethodCategories` property, an empty array when there are none.
+- Fixed an issue on iOS where `KlarnaPaymentView` with the New Architecture did nothing without a category and ignored later category changes.
+- Fixed an issue on iOS where `KlarnaPaymentView` with the Old Architecture added a new view on top of the old one on every category change.
+- Clearing `returnUrl` on `KlarnaPaymentView` on iOS with the New Architecture now clears it in the native SDK.
+
 ## [2.11.0] - 2026-12-11
 
 - Updated the native iOS SDK version to 2.18.0

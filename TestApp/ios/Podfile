@@ -21,7 +21,7 @@ target 'TestApp' do
 
   # CocoaPods trunk stops accepting new versions on 2 Dec 2026. Uncomment to resolve KlarnaMobileSDK
   # from the podspec on our CDN instead of trunk. The packages' podspecs still choose the subspecs.
-  pod 'KlarnaMobileSDK/core', :podspec => 'https://x.klarnacdn.net/mobile-sdk/ios/specs/KlarnaMobileSDK/2.18.0/KlarnaMobileSDK.podspec'
+  pod 'KlarnaMobileSDK/core', :podspec => 'https://x.klarnacdn.net/mobile-sdk/ios/specs/KlarnaMobileSDK/2.19.1/KlarnaMobileSDK.podspec'
 
   pod 'react-native-klarna-inapp-sdk',
     :path => '../../node_modules/react-native-klarna-inapp-sdk',

@@ -1,11 +1,3 @@
-//
-//  Tests.m
-//  Tests
-//
-//  Created by Nuri Güner on 2020-11-11.
-//  Copyright © 2020 Facebook. All rights reserved.
-//
-
 #import <XCTest/XCTest.h>
 
 #if !RCT_NEW_ARCH_ENABLED
@@ -13,348 +5,367 @@
 #import <React/RCTComponent.h>
 #import <KlarnaMobileSDK/KlarnaMobileSDK.h>
 #import <KlarnaMobileSDK/KlarnaMobileSDK-Swift.h>
-#import "../../Sources/KlarnaPaymentViewManager.h"
 #import "../../Sources/view/PaymentViewWrapper.h"
 
-@interface PaymentViewWrapper ()
+@interface PaymentViewWrapper () <KlarnaPaymentEventListener>
 
-// declaring private methods to be able to verify them with OCMock
-- (void) evaluateProps;
-- (void) initializeActualPaymentView;
+// Expose private properties for testing
+@property (nonatomic, strong) KlarnaPaymentView* actualPaymentView;
 
 @end
 
 @interface PaymentViewWrapperTests : XCTestCase
 
-@property (nonatomic, strong) PaymentViewWrapper* paymentViewWrapper;
-
-@property (nonatomic, strong) KlarnaPaymentView* actualPaymentViewMock;
+// Partial mock of the wrapper. Typed `id`, so use a typed local for dot syntax.
+@property (nonatomic, strong) id wrapper;
+// The object behind the partial mock. The wrapper passes this one to the SDK as `self`.
+@property (nonatomic, strong) PaymentViewWrapper *realWrapper;
+@property (nonatomic, strong) id paymentView;
 
 @end
 
 @implementation PaymentViewWrapperTests
 
 - (void)setUp {
-    PaymentViewWrapper *wrapper = [PaymentViewWrapper new];
-    self.paymentViewWrapper = OCMPartialMock(wrapper);
-
-    id mockPaymentView = OCMClassMock([KlarnaPaymentView class]);
-    OCMStub([mockPaymentView alloc]).andReturn(mockPaymentView);
-    OCMStub([mockPaymentView initWithCategory:OCMOCK_ANY eventListener:OCMOCK_ANY])
-        .andDo(^(NSInvocation *invocation) {
-            [((id<KlarnaPaymentEventListener>)self.paymentViewWrapper) klarnaInitializedWithPaymentView:self.actualPaymentViewMock];
-        })
-        .andReturn(mockPaymentView);
-    self.actualPaymentViewMock = mockPaymentView;
+    self.paymentView = OCMClassMock([KlarnaPaymentView class]);
+    self.wrapper = [self wrapperCreatingPaymentView:self.paymentView];
 }
 
 - (void)tearDown {
-    self.paymentViewWrapper = NULL;
-    self.actualPaymentViewMock = NULL;
+    [self.paymentView stopMocking];
+    self.wrapper = nil;
+    self.realWrapper = nil;
+    self.paymentView = nil;
 }
 
-- (void)test_categoryIsSet {
-    // GIVEN
-    OCMStub([self.paymentViewWrapper initializeActualPaymentView]);
+- (id)wrapperCreatingPaymentView:(id)paymentView {
+    // Runs the real initializer and stubs only what it can't do in tests: creating the SDK
+    // view, storing the mock in the property (storing a class mock in a property of a
+    // partial mock crashes the test runner) and adding the mock to the view hierarchy.
+    OCMStub([paymentView alloc]).andReturn(paymentView);
+    OCMStub([paymentView initWithCategory:OCMOCK_ANY eventListener:OCMOCK_ANY]).andReturn(paymentView);
 
+    PaymentViewWrapper *wrapper = [PaymentViewWrapper alloc];
+    id partialMock = OCMPartialMock(wrapper);
+    __block KlarnaPaymentView *storedPaymentView = nil;
+    OCMStub([partialMock setActualPaymentView:OCMOCK_ANY]).andDo(^(NSInvocation *invocation) {
+        __unsafe_unretained KlarnaPaymentView *value = nil;
+        [invocation getArgument:&value atIndex:2];
+        storedPaymentView = value;
+    });
+    OCMStub([partialMock actualPaymentView]).andDo(^(NSInvocation *invocation) {
+        [invocation setReturnValue:&storedPaymentView];
+    });
+    OCMStub([partialMock addSubview:OCMOCK_ANY]);
+    wrapper = [wrapper init];
+    self.realWrapper = wrapper;
+    return partialMock;
+}
+
+- (KlarnaPaymentError *)errorWithAction:(NSString *)action {
+    KlarnaPaymentError *error = OCMClassMock([KlarnaPaymentError class]);
+    OCMStub([error action]).andReturn(action);
+    OCMStub([error isFatal]).andReturn(YES);
+    OCMStub([error message]).andReturn(@"errorMessage");
+    OCMStub([error name]).andReturn(@"errorName");
+    return error;
+}
+
+#pragma mark - Creation
+
+- (void)test_init_createsThePaymentViewWithoutACategory {
+    PaymentViewWrapper *realWrapper = self.realWrapper;
+    OCMVerify([self.paymentView initWithCategory:[OCMArg isNil] eventListener:[OCMArg checkWithBlock:^BOOL(id listener) {
+        return listener == realWrapper;
+    }]]);
+    OCMVerify([self.paymentView setTranslatesAutoresizingMaskIntoConstraints:NO]);
+    OCMVerify([self.wrapper addSubview:self.paymentView]);
+    XCTAssertEqual(((PaymentViewWrapper *)self.wrapper).actualPaymentView, self.paymentView);
+}
+
+- (void)test_propChanges_doNotCreateAnotherPaymentView {
     // WHEN
-    [self.paymentViewWrapper setCategory: @"testCategory"];
+    [self.wrapper setCategory:@"pay_now"];
+    [self.wrapper setCategory:@"pay_later"];
+    [self.wrapper setReturnUrl:@"returnUrl://"];
 
     // THEN
-    XCTAssertEqual(self.paymentViewWrapper.category, @"testCategory");
-    OCMVerify([self.paymentViewWrapper evaluateProps]);
+    OCMVerify(times(1), [self.paymentView initWithCategory:OCMOCK_ANY eventListener:OCMOCK_ANY]);
+    OCMVerify(times(1), [self.wrapper addSubview:OCMOCK_ANY]);
 }
 
-- (void)test_evaluatePropsWithoutCategory {
+- (void)test_layoutSubviews_sizesThePaymentViewToTheWrapper {
     // GIVEN
-    OCMReject([self.paymentViewWrapper initializeActualPaymentView]);
+    PaymentViewWrapper *wrapper = self.wrapper;
+    wrapper.frame = CGRectMake(0, 0, 320, 200);
 
     // WHEN
-    [self.paymentViewWrapper evaluateProps];
+    [wrapper layoutSubviews];
 
     // THEN
+    OCMVerify([self.paymentView setFrame:CGRectMake(0, 0, 320, 200)]);
+    OCMVerify([self.paymentView layoutSubviews]);
 }
 
-- (void)test_evaluatePropsWithCategory {
+#pragma mark - Props
+
+- (void)test_setCategory_setsTheCategoryOnThePaymentView {
+    // WHEN
+    [self.wrapper setCategory:@"pay_later"];
+
+    // THEN
+    OCMVerify([self.paymentView setCategory:@"pay_later"]);
+    XCTAssertEqualObjects(((PaymentViewWrapper *)self.wrapper).category, @"pay_later");
+}
+
+- (void)test_setCategory_clearsTheCategoryWhenEmpty {
     // GIVEN
-    OCMStub([self.paymentViewWrapper initializeActualPaymentView]);
-    self.paymentViewWrapper.category = @"test";
+    [self.wrapper setCategory:@"pay_later"];
 
     // WHEN
-    [self.paymentViewWrapper evaluateProps];
+    [self.wrapper setCategory:@""];
 
     // THEN
-    OCMVerify([self.paymentViewWrapper initializeActualPaymentView]);
+    OCMVerify([self.paymentView setCategory:[OCMArg isNil]]);
 }
 
-- (void)test_initializeActualPaymentView {
+- (void)test_setCategory_clearsTheCategoryWhenNil {
     // GIVEN
-    OCMStub([((UIView *)self.paymentViewWrapper) addSubview:OCMOCK_ANY]);
-    id mockConstraints = OCMClassMock([NSLayoutConstraint class]);
-    OCMStub([mockConstraints activateConstraints:OCMOCK_ANY]);
-    NSArray *mockPlaceholderArray = OCMClassMock([NSArray class]);
-    OCMStub([mockPlaceholderArray initWithObjects:OCMArg.anyObjectRef count:OCMArg.anyPointer]);
+    [self.wrapper setCategory:@"pay_later"];
 
     // WHEN
-    [self.paymentViewWrapper initializeActualPaymentView];
+    [self.wrapper setCategory:nil];
 
     // THEN
-    XCTAssertFalse(self.actualPaymentViewMock.translatesAutoresizingMaskIntoConstraints);
-    OCMVerify([((UIView *)self.paymentViewWrapper) addSubview:self.actualPaymentViewMock]);
-    OCMVerify([mockConstraints activateConstraints:OCMOCK_ANY]);
+    OCMVerify([self.paymentView setCategory:[OCMArg isNil]]);
 }
 
-- (void)initializePaymentView {
-    OCMStub([((UIView *)self.paymentViewWrapper) addSubview:OCMOCK_ANY]);
-    id mockConstraints = OCMClassMock([NSLayoutConstraint class]);
-    OCMStub([mockConstraints activateConstraints:OCMOCK_ANY]);
-    NSArray *mockPlaceholderArray = OCMClassMock([NSArray class]);
-    OCMStub([mockPlaceholderArray initWithObjects:OCMArg.anyObjectRef count:OCMArg.anyPointer]);
-
-    [self.paymentViewWrapper initializeActualPaymentView];
-}
-
-- (void)test_initializePaymentViewWithClientToken {
-    // GIVEN
-    [self initializePaymentView];
-    OCMExpect([self.actualPaymentViewMock initializeWithClientToken:@"token" returnUrl: [NSURL URLWithString:@"returnUrl"]]);
-
+- (void)test_setReturnUrl_setsTheReturnUrlOnThePaymentView {
     // WHEN
-    [self.paymentViewWrapper initializePaymentViewWithClientToken:@"token" withReturnUrl:@"returnUrl"];
+    [self.wrapper setReturnUrl:@"returnUrl://"];
 
     // THEN
-    OCMVerifyAll(self.actualPaymentViewMock);
+    OCMVerify([self.paymentView setReturnURL:[NSURL URLWithString:@"returnUrl://"]]);
 }
 
-- (void)test_loadPaymentViewWithSessionData {
-    // GIVEN
-    [self initializePaymentView];
-    OCMExpect([self.actualPaymentViewMock loadWithJsonData:@"sessionData"]);
-
+- (void)test_setReturnUrl_ignoresAnEmptyReturnUrl {
     // WHEN
-    [self.paymentViewWrapper loadPaymentViewWithSessionData:@"sessionData"];
+    [self.wrapper setReturnUrl:@""];
 
     // THEN
-    OCMVerifyAll(self.actualPaymentViewMock);
+    OCMVerify(never(), [self.paymentView setReturnURL:OCMOCK_ANY]);
+}
+
+#pragma mark - Commands
+
+- (void)test_initialize_withReturnUrl {
+    // WHEN
+    [self.wrapper initializePaymentViewWithClientToken:@"token" withReturnUrl:@"returnUrl://"];
+
+    // THEN
+    OCMVerify([self.paymentView initializeWithClientToken:@"token" returnUrl:[NSURL URLWithString:@"returnUrl://"]]);
+}
+
+- (void)test_initialize_withoutReturnUrl {
+    // WHEN
+    [self.wrapper initializePaymentViewWithClientToken:@"token" withReturnUrl:@""];
+
+    // THEN
+    OCMVerify([self.paymentView initializeWithClientToken:@"token"]);
+    OCMVerify(never(), [self.paymentView initializeWithClientToken:OCMOCK_ANY returnUrl:OCMOCK_ANY]);
+}
+
+- (void)test_load {
+    // WHEN
+    [self.wrapper loadPaymentViewWithSessionData:@"sessionData"];
+
+    // THEN
+    OCMVerify([self.paymentView loadWithJsonData:@"sessionData"]);
 }
 
 - (void)test_loadPaymentReview {
-    // GIVEN
-    [self initializePaymentView];
-    OCMExpect([self.actualPaymentViewMock loadPaymentReview]);
-
     // WHEN
-    [self.paymentViewWrapper loadPaymentReview];
+    [self.wrapper loadPaymentReview];
 
     // THEN
-    OCMVerifyAll(self.actualPaymentViewMock);
+    OCMVerify([self.paymentView loadPaymentReview]);
 }
 
-- (void)test_authorizePaymentViewWithAutoFinalize {
-    // GIVEN
-    [self initializePaymentView];
-    OCMExpect([self.actualPaymentViewMock authorizeWithAutoFinalize:true jsonData:@"sessionData"]);
-
+- (void)test_authorize {
     // WHEN
-    [self.paymentViewWrapper authorizePaymentViewWithAutoFinalize:true sessionData:@"sessionData"];
+    [self.wrapper authorizePaymentViewWithAutoFinalize:NO sessionData:@"sessionData"];
 
     // THEN
-    OCMVerifyAll(self.actualPaymentViewMock);
+    OCMVerify([self.paymentView authorizeWithAutoFinalize:NO jsonData:@"sessionData"]);
 }
 
-- (void)test_reauthorizePaymentViewWithSessionData {
-    // GIVEN
-    [self initializePaymentView];
-    OCMExpect([self.actualPaymentViewMock reauthorizeWithJsonData:@"sessionData"]);
-
+- (void)test_reauthorize {
     // WHEN
-    [self.paymentViewWrapper reauthorizePaymentViewWithSessionData:@"sessionData"];
+    [self.wrapper reauthorizePaymentViewWithSessionData:@"sessionData"];
 
     // THEN
-    OCMVerifyAll(self.actualPaymentViewMock);
+    OCMVerify([self.paymentView reauthorizeWithJsonData:@"sessionData"]);
 }
 
-- (void)test_finalizePaymentViewWithSessionDataa {
-    // GIVEN
-    [self initializePaymentView];
-    OCMExpect([self.actualPaymentViewMock finaliseWithJsonData:@"sessionData"]);
-
+- (void)test_finalize {
     // WHEN
-    [self.paymentViewWrapper finalizePaymentViewWithSessionData:@"sessionData"];
+    [self.wrapper finalizePaymentViewWithSessionData:@"sessionData"];
 
     // THEN
-    OCMVerifyAll(self.actualPaymentViewMock);
+    OCMVerify([self.paymentView finaliseWithJsonData:@"sessionData"]);
 }
 
-- (void)test_onInitialized {
-    // GIVEN
-    [self.paymentViewWrapper setOnInitialized:^(NSDictionary *body) {
-
-    }];
-
+- (void)test_commands_sendEmptySessionDataAsNil {
     // WHEN
-    [self initializePaymentView];
+    [self.wrapper loadPaymentViewWithSessionData:@""];
+    [self.wrapper authorizePaymentViewWithAutoFinalize:YES sessionData:@""];
+    [self.wrapper reauthorizePaymentViewWithSessionData:@""];
+    [self.wrapper finalizePaymentViewWithSessionData:@""];
 
     // THEN
-    OCMVerify([self.paymentViewWrapper onInitialized]);
+    OCMVerify([self.paymentView loadWithJsonData:[OCMArg isNil]]);
+    OCMVerify([self.paymentView authorizeWithAutoFinalize:YES jsonData:[OCMArg isNil]]);
+    OCMVerify([self.paymentView reauthorizeWithJsonData:[OCMArg isNil]]);
+    OCMVerify([self.paymentView finaliseWithJsonData:[OCMArg isNil]]);
 }
 
-- (void)test_onLoaded {
-    // GIVEN
-    OCMStub([self.actualPaymentViewMock loadWithJsonData:OCMOCK_ANY])
-        ._andDo(^(NSInvocation *invocation) {
-            [((id<KlarnaPaymentEventListener>)self.paymentViewWrapper) klarnaLoadedWithPaymentView:self.actualPaymentViewMock];
-        });
-    [self.paymentViewWrapper setOnLoaded:^(NSDictionary *body) {
+#pragma mark - Events
 
-    }];
+- (void)test_onInitialized_onLoaded_onLoadedPaymentReview_sendEmptyBodies {
+    // GIVEN
+    PaymentViewWrapper *wrapper = self.wrapper;
+    NSMutableArray<NSString *> *received = [NSMutableArray new];
+    wrapper.onInitialized = ^(NSDictionary *body) {
+        XCTAssertEqualObjects(body, @{});
+        [received addObject:@"onInitialized"];
+    };
+    wrapper.onLoaded = ^(NSDictionary *body) {
+        XCTAssertEqualObjects(body, @{});
+        [received addObject:@"onLoaded"];
+    };
+    wrapper.onLoadedPaymentReview = ^(NSDictionary *body) {
+        XCTAssertEqualObjects(body, @{});
+        [received addObject:@"onLoadedPaymentReview"];
+    };
 
     // WHEN
-    [self initializePaymentView];
-    [self.paymentViewWrapper loadPaymentViewWithSessionData:NULL];
+    [wrapper klarnaInitializedWithPaymentView:self.paymentView];
+    [wrapper klarnaLoadedWithPaymentView:self.paymentView];
+    [wrapper klarnaLoadedPaymentReviewWithPaymentView:self.paymentView];
 
     // THEN
-    OCMVerify([self.paymentViewWrapper onLoaded]);
-}
-
-- (void)test_onLoadedPaymentReview {
-    // GIVEN
-    OCMStub([self.actualPaymentViewMock loadPaymentReview])
-        ._andDo(^(NSInvocation *invocation) {
-            [((id<KlarnaPaymentEventListener>)self.paymentViewWrapper) klarnaLoadedPaymentReviewWithPaymentView:self.actualPaymentViewMock];
-        });
-    [self.paymentViewWrapper setOnLoadedPaymentReview:^(NSDictionary *body) {
-
-    }];
-
-    // WHEN
-    [self initializePaymentView];
-    [self.paymentViewWrapper loadPaymentReview];
-
-    // THEN
-    OCMVerify([self.paymentViewWrapper onLoadedPaymentReview]);
+    XCTAssertEqualObjects(received, (@[@"onInitialized", @"onLoaded", @"onLoadedPaymentReview"]));
 }
 
 - (void)test_onAuthorized {
     // GIVEN
-    OCMStub([self.actualPaymentViewMock authorizeWithAutoFinalize:false jsonData:NULL])
-        ._andDo(^(NSInvocation *invocation) {
-            [((id<KlarnaPaymentEventListener>)self.paymentViewWrapper) klarnaAuthorizedWithPaymentView:self.actualPaymentViewMock approved:true authToken:@"authToken" finalizeRequired:true];
-        });
-    [self.paymentViewWrapper setOnAuthorized:^(NSDictionary *body) {
-
-    }];
+    PaymentViewWrapper *wrapper = self.wrapper;
+    __block NSDictionary *receivedBody = nil;
+    wrapper.onAuthorized = ^(NSDictionary *body) { receivedBody = body; };
 
     // WHEN
-    [self initializePaymentView];
-    [self.paymentViewWrapper authorizePaymentViewWithAutoFinalize:false sessionData:NULL];
+    [wrapper klarnaAuthorizedWithPaymentView:self.paymentView approved:YES authToken:@"authToken" finalizeRequired:YES];
 
     // THEN
-    OCMVerify([self.paymentViewWrapper onAuthorized]);
+    XCTAssertEqualObjects(receivedBody, (@{@"approved": @YES, @"authToken": @"authToken", @"finalizeRequired": @YES}));
+}
+
+- (void)test_onAuthorized_sendsNullWithoutAuthToken {
+    // GIVEN
+    PaymentViewWrapper *wrapper = self.wrapper;
+    __block NSDictionary *receivedBody = nil;
+    wrapper.onAuthorized = ^(NSDictionary *body) { receivedBody = body; };
+
+    // WHEN
+    [wrapper klarnaAuthorizedWithPaymentView:self.paymentView approved:NO authToken:nil finalizeRequired:NO];
+
+    // THEN
+    XCTAssertEqualObjects(receivedBody, (@{@"approved": @NO, @"authToken": NSNull.null, @"finalizeRequired": @NO}));
 }
 
 - (void)test_onReauthorized {
     // GIVEN
-    OCMStub([self.actualPaymentViewMock reauthorizeWithJsonData:OCMOCK_ANY])
-        ._andDo(^(NSInvocation *invocation) {
-            [((id<KlarnaPaymentEventListener>)self.paymentViewWrapper) klarnaReauthorizedWithPaymentView:self.actualPaymentViewMock approved:true authToken:@"authToken"];
-        });
-    [self.paymentViewWrapper setOnReauthorized:^(NSDictionary *body) {
-
-    }];
+    PaymentViewWrapper *wrapper = self.wrapper;
+    __block NSDictionary *receivedBody = nil;
+    wrapper.onReauthorized = ^(NSDictionary *body) { receivedBody = body; };
 
     // WHEN
-    [self initializePaymentView];
-    [self.paymentViewWrapper reauthorizePaymentViewWithSessionData:NULL];
+    [wrapper klarnaReauthorizedWithPaymentView:self.paymentView approved:YES authToken:@"authToken"];
 
     // THEN
-    OCMVerify([self.paymentViewWrapper onReauthorized]);
+    XCTAssertEqualObjects(receivedBody, (@{@"approved": @YES, @"authToken": @"authToken"}));
 }
 
-- (void)test_onFinalized {
+- (void)test_onFinalized_sendsNullWithoutAuthToken {
     // GIVEN
-    OCMStub([self.actualPaymentViewMock finaliseWithJsonData:OCMOCK_ANY])
-        ._andDo(^(NSInvocation *invocation) {
-            [((id<KlarnaPaymentEventListener>)self.paymentViewWrapper) klarnaFinalizedWithPaymentView:self.actualPaymentViewMock approved:true authToken:@"authToken"];
-        });
-    [self.paymentViewWrapper setOnFinalized:^(NSDictionary *body) {
-
-    }];
+    PaymentViewWrapper *wrapper = self.wrapper;
+    __block NSDictionary *receivedBody = nil;
+    wrapper.onFinalized = ^(NSDictionary *body) { receivedBody = body; };
 
     // WHEN
-    [self initializePaymentView];
-    [self.paymentViewWrapper finalizePaymentViewWithSessionData:NULL];
+    [wrapper klarnaFinalizedWithPaymentView:self.paymentView approved:NO authToken:nil];
 
     // THEN
-    OCMVerify([self.paymentViewWrapper onFinalized]);
+    XCTAssertEqualObjects(receivedBody, (@{@"approved": @NO, @"authToken": NSNull.null}));
 }
 
 - (void)test_onError {
     // GIVEN
-    KlarnaPaymentError *mockError = OCMClassMock([KlarnaPaymentError class]);
-    OCMStub([mockError action]).andReturn(@"action");
-    OCMStub([mockError invalidFields]).andReturn(@[]);
-    OCMStub([mockError isFatal]).andReturn(true);
-    OCMStub([mockError message]).andReturn(@"errorMessage");
-    OCMStub([mockError name]).andReturn(@"errorName");
-    OCMStub([self.actualPaymentViewMock finaliseWithJsonData:OCMOCK_ANY])
-        ._andDo(^(NSInvocation *invocation) {
-            [((id<KlarnaPaymentEventListener>)self.paymentViewWrapper)
-                    klarnaFailedInPaymentView:self.actualPaymentViewMock withError:mockError];
-        });
-    [self.paymentViewWrapper setOnError:^(NSDictionary *body) {
-
-    }];
+    PaymentViewWrapper *wrapper = self.wrapper;
+    __block NSDictionary *receivedBody = nil;
+    wrapper.onError = ^(NSDictionary *body) { receivedBody = body; };
 
     // WHEN
-    [self initializePaymentView];
-    [self.paymentViewWrapper finalizePaymentViewWithSessionData:NULL];
+    [wrapper klarnaFailedInPaymentView:self.paymentView withError:[self errorWithAction:@"load"]];
 
     // THEN
-    OCMVerify([self.paymentViewWrapper onError]);
+    XCTAssertEqualObjects(receivedBody, (@{@"error": @{
+        @"action": @"load",
+        @"isFatal": @YES,
+        @"message": @"errorMessage",
+        @"name": @"errorName"
+    }}));
 }
 
-- (void)test_onErrorWithNilAction {
+- (void)test_onError_sendsAnEmptyActionWithoutAction {
     // GIVEN
-    KlarnaPaymentError *mockError = OCMClassMock([KlarnaPaymentError class]);
-    OCMStub([mockError action]).andReturn(nil);
-    OCMStub([mockError isFatal]).andReturn(true);
-    OCMStub([mockError message]).andReturn(@"errorMessage");
-    OCMStub([mockError name]).andReturn(@"errorName");
-    OCMStub([self.actualPaymentViewMock finaliseWithJsonData:OCMOCK_ANY])
-        ._andDo(^(NSInvocation *invocation) {
-            [((id<KlarnaPaymentEventListener>)self.paymentViewWrapper)
-                    klarnaFailedInPaymentView:self.actualPaymentViewMock withError:mockError];
-        });
+    PaymentViewWrapper *wrapper = self.wrapper;
     __block NSDictionary *receivedBody = nil;
-    [self.paymentViewWrapper setOnError:^(NSDictionary *body) {
-        receivedBody = body;
-    }];
+    wrapper.onError = ^(NSDictionary *body) { receivedBody = body; };
 
     // WHEN
-    [self initializePaymentView];
-    [self.paymentViewWrapper finalizePaymentViewWithSessionData:NULL];
+    [wrapper klarnaFailedInPaymentView:self.paymentView withError:[self errorWithAction:nil]];
 
     // THEN
     XCTAssertEqualObjects(receivedBody[@"error"][@"action"], @"");
-    XCTAssertEqualObjects(receivedBody[@"error"][@"message"], @"errorMessage");
-    XCTAssertEqualObjects(receivedBody[@"error"][@"name"], @"errorName");
 }
 
-- (void)test_klarnaResizedWithPaymentView {
+- (void)test_onResized_sendsTheHeightAsString {
     // GIVEN
-    CGFloat size = CGFLOAT_MAX;
-    OCMStub([self.actualPaymentViewMock loadWithJsonData:OCMOCK_ANY])
-        ._andDo(^(NSInvocation *invocation) {
-            [((id<KlarnaPaymentEventListener>)self.paymentViewWrapper) klarnaResizedWithPaymentView:self.actualPaymentViewMock to:size];
-        });
+    PaymentViewWrapper *wrapper = self.wrapper;
+    __block NSDictionary *receivedBody = nil;
+    wrapper.onResized = ^(NSDictionary *body) { receivedBody = body; };
 
     // WHEN
-    [self initializePaymentView];
-    [self.paymentViewWrapper loadPaymentViewWithSessionData:NULL];
+    [wrapper klarnaResizedWithPaymentView:self.paymentView to:120.5];
 
     // THEN
-    OCMVerify([self.paymentViewWrapper onResized]);
+    XCTAssertEqualObjects(receivedBody, (@{@"height": @"120.5"}));
+}
+
+- (void)test_events_withoutCallbacks_doNotCrash {
+    // GIVEN
+    PaymentViewWrapper *wrapper = self.wrapper;
+
+    // WHEN / THEN
+    XCTAssertNoThrow([wrapper klarnaInitializedWithPaymentView:self.paymentView]);
+    XCTAssertNoThrow([wrapper klarnaLoadedWithPaymentView:self.paymentView]);
+    XCTAssertNoThrow([wrapper klarnaLoadedPaymentReviewWithPaymentView:self.paymentView]);
+    XCTAssertNoThrow([wrapper klarnaAuthorizedWithPaymentView:self.paymentView approved:YES authToken:nil finalizeRequired:NO]);
+    XCTAssertNoThrow([wrapper klarnaReauthorizedWithPaymentView:self.paymentView approved:YES authToken:nil]);
+    XCTAssertNoThrow([wrapper klarnaFinalizedWithPaymentView:self.paymentView approved:YES authToken:nil]);
+    XCTAssertNoThrow([wrapper klarnaFailedInPaymentView:self.paymentView withError:[self errorWithAction:nil]]);
+    XCTAssertNoThrow([wrapper klarnaResizedWithPaymentView:self.paymentView to:100]);
 }
 
 @end

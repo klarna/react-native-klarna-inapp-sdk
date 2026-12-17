@@ -14,11 +14,20 @@
 
 @implementation PaymentViewWrapper
 
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        [self initializeActualPaymentView];
+    }
+    return self;
+}
+
 #pragma mark - React Native Overrides
 
 - (void) setCategory:(NSString *)category {
     _category = category;
-    [self evaluateProps];
+    // JS sends an empty string when no category is set.
+    self.actualPaymentView.category = category.length > 0 ? category : nil;
 }
 
 - (void) setReturnUrl:(NSString *)returnUrl {
@@ -28,20 +37,11 @@
     }
 }
 
-- (void) evaluateProps {
-    if (self.category != nil) {
-        [self initializeActualPaymentView];
-    }
-}
-
 - (void) initializeActualPaymentView {
-    if (self.returnUrl != nil && self.returnUrl.length > 0) {
-        self.actualPaymentView = [[KlarnaPaymentView alloc] initWithCategory:self.category returnUrl:[NSURL URLWithString:self.returnUrl]  eventListener:self];
-    } else {
-        self.actualPaymentView = [[KlarnaPaymentView alloc] initWithCategory:self.category eventListener:self];
-    }
+    // The category and return URL props arrive after the view is created and are set on it then.
+    self.actualPaymentView = [[KlarnaPaymentView alloc] initWithCategory:nil eventListener:self];
     self.actualPaymentView.translatesAutoresizingMaskIntoConstraints = NO;
-    
+
     [self addSubview:self.actualPaymentView];
 
     [NSLayoutConstraint activateConstraints:[[NSArray alloc] initWithObjects:

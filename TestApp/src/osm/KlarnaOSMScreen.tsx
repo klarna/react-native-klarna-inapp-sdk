@@ -301,7 +301,7 @@ export default function KlarnaOSMScreen(): React.JSX.Element {
             theme={renderParams.theme || undefined}
             backgroundColor={renderParams.bgColor || undefined}
             textColor={renderParams.textColor || undefined}
-            returnUrl={'returnUrl://'}
+            returnUrl={'test-app://'}
             onError={(error) => {
               onEvent(JSON.stringify(error));
             }}
