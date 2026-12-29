@@ -111,15 +111,35 @@ public class KlarnaNetworkCoreModuleImpl: NSObject {
         accountId: String?,
         locale: String?,
         klarnaNetworkSessionToken: String?,
+        paymentAccountReference: String?,
+        paymentAcquiringAccountId: String?,
         resolve: @escaping (Any?) -> Void,
         reject: @escaping (String?, String?, Error?) -> Void
     ) {
+        let acquiringConfig: KlarnaAcquiringConfig?
+        if let paymentAccountReference, let paymentAcquiringAccountId {
+            acquiringConfig = KlarnaAcquiringConfig(
+                paymentAccountReference: paymentAccountReference,
+                paymentAcquiringAccountId: paymentAcquiringAccountId
+            )
+        } else if paymentAccountReference != nil || paymentAcquiringAccountId != nil {
+            reject(
+                Self.moduleName,
+                "acquiringConfig requires both paymentAccountReference and paymentAcquiringAccountId",
+                nil
+            )
+            return
+        } else {
+            acquiringConfig = nil
+        }
+
         let configuration = KlarnaConfiguration(
             accountId: accountId,
             clientId: clientId,
             locale: locale,
             appReturnUrl: appReturnUrl,
-            klarnaNetworkSessionToken: klarnaNetworkSessionToken
+            klarnaNetworkSessionToken: klarnaNetworkSessionToken,
+            acquiringConfig: acquiringConfig
         )
         let result = klarnaFactory(configuration)
         switch result {

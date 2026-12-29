@@ -9,6 +9,7 @@ import com.facebook.react.bridge.ReadableMap
 import com.klarna.mobile.sdk.klarna.network.core.api.common.KlarnaResult
 import com.klarna.mobile.sdk.klarna.network.core.api.common.KlarnaSDKError
 import com.klarna.mobile.sdk.klarna.network.core.api.klarna.Klarna
+import com.klarna.mobile.sdk.klarna.network.core.api.klarna.KlarnaAcquiringConfig
 import com.klarna.mobile.sdk.klarna.network.core.api.klarna.KlarnaConfiguration
 import com.klarna.mobile.sdk.klarna.network.core.api.metadata.KlarnaIntegrationMetadata
 import com.klarna.mobile.sdk.klarna.network.core.api.metadata.KlarnaIntegratorMetadata
@@ -28,6 +29,9 @@ class KlarnaNetworkCoreModuleImpl(
         private const val KEY_ACCOUNT_ID = "accountId"
         private const val KEY_LOCALE = "locale"
         private const val KEY_KLARNA_NETWORK_SESSION_TOKEN = "klarnaNetworkSessionToken"
+        private const val KEY_ACQUIRING_CONFIG = "acquiringConfig"
+        private const val KEY_PAYMENT_ACCOUNT_REFERENCE = "paymentAccountReference"
+        private const val KEY_PAYMENT_ACQUIRING_ACCOUNT_ID = "paymentAcquiringAccountId"
         private const val KEY_INTEGRATOR = "integrator"
         private const val KEY_ORIGINATORS = "originators"
         private const val KEY_NAME = "name"
@@ -54,12 +58,27 @@ class KlarnaNetworkCoreModuleImpl(
             promise?.reject(NAME, "clientId is required")
             return
         }
+        val acquiringConfig = configuration.getMap(KEY_ACQUIRING_CONFIG)?.let { acquiringMap ->
+            val paymentAccountReference = acquiringMap.getString(KEY_PAYMENT_ACCOUNT_REFERENCE) ?: run {
+                promise?.reject(NAME, "acquiringConfig.paymentAccountReference is required")
+                return
+            }
+            val paymentAcquiringAccountId = acquiringMap.getString(KEY_PAYMENT_ACQUIRING_ACCOUNT_ID) ?: run {
+                promise?.reject(NAME, "acquiringConfig.paymentAcquiringAccountId is required")
+                return
+            }
+            KlarnaAcquiringConfig(
+                paymentAccountReference = paymentAccountReference,
+                paymentAcquiringAccountId = paymentAcquiringAccountId
+            )
+        }
         // appReturnUrl from KlarnaConfiguration type is ignored on android side since is not needed.
         val config = KlarnaConfiguration(
             clientId = clientId,
             accountId = configuration.getString(KEY_ACCOUNT_ID),
             locale = configuration.getString(KEY_LOCALE),
-            klarnaNetworkSessionToken = configuration.getString(KEY_KLARNA_NETWORK_SESSION_TOKEN)
+            klarnaNetworkSessionToken = configuration.getString(KEY_KLARNA_NETWORK_SESSION_TOKEN),
+            acquiringConfig = acquiringConfig
         )
         when (val result = klarnaFactory(reactContext, config)) {
             is KlarnaResult.Success -> {

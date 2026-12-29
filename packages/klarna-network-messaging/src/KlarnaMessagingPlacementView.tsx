@@ -8,7 +8,12 @@ import type { KlarnaMessagingError } from './types/KlarnaMessagingError';
 import type { KlarnaMessagingPlacementConfiguration } from './types/KlarnaMessagingPlacementConfiguration';
 import { Klarna } from '@klarna/react-native-klarna-network-core';
 import RNKlarnaMessagingPlacementView from './Specs/KlarnaMessagingPlacementViewNativeComponent';
-import { errorFromNativeEvent, nextHeightOnResize } from './internal';
+import {
+  errorFromNativeEvent,
+  nativeStyleProps,
+  nextHeightOnResize,
+  styleChanged,
+} from './internal';
 
 /** Props accepted by {@link KlarnaMessagingPlacementView}. */
 export interface KlarnaMessagingPlacementViewProps {
@@ -16,7 +21,7 @@ export interface KlarnaMessagingPlacementViewProps {
   style?: ViewStyle;
   /** The Klarna SDK instance obtained from {@link Klarna.initialize}. */
   readonly instance: Klarna;
-  /** Placement type, amount, currency and theme for the messaging view. */
+  /** Placement type, amount, currency, theme and style for the messaging view. */
   readonly configuration: KlarnaMessagingPlacementConfiguration;
   /** Called when the native placement encounters an error. */
   readonly onError?: (error: KlarnaMessagingError) => void;
@@ -60,7 +65,8 @@ export class KlarnaMessagingPlacementView extends Component<
       prev.type !== next.type ||
       prev.theme !== next.theme ||
       prev.amount !== next.amount ||
-      prev.currency !== next.currency
+      prev.currency !== next.currency ||
+      styleChanged(prev.style, next.style)
     ) {
       this.hasError = false;
       if (this.state.hasReceivedResize) {
@@ -87,6 +93,7 @@ export class KlarnaMessagingPlacementView extends Component<
         theme={configuration.theme ?? ''}
         amount={String(configuration.amount)}
         currency={configuration.currency}
+        {...nativeStyleProps(configuration.style)}
         onError={(
           event: NativeSyntheticEvent<
             Readonly<{

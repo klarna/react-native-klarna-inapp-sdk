@@ -4,6 +4,8 @@
 #import <react/renderer/components/KlarnaNetworkMessagingSpec/RCTComponentViewHelpers.h>
 #import "KlarnaMessagingPlacementViewWrapper.h"
 #import "RCTFabricComponentsPlugins.h"
+#import <React/RCTConversions.h>
+#import <React/RCTFont.h>
 
 // Framework form resolves under use_frameworks!; quoted form is the headermap fallback for static builds.
 #if __has_include(<react_native_klarna_network_messaging/react_native_klarna_network_messaging-Swift.h>)
@@ -18,6 +20,8 @@ using namespace facebook::react;
 
 @property (nonatomic, strong) UIView* placementView;
 @property (nonatomic, strong) KlarnaMessagingHeightObserver* heightObserver;
+@property (nonatomic, strong) id contentSizeObserver;
+@property (nonatomic, assign) BOOL usesScaledFont;
 
 @end
 
@@ -35,11 +39,24 @@ using namespace facebook::react;
         self.heightObserver.delegate = self;
         static const auto defaultProps = std::make_shared<const RNKlarnaMessagingPlacementViewProps>();
         _props = defaultProps;
+        // The SDK doesn't re-scale a font scaled with UIFontMetrics when the system text size
+        // changes, so the placement is rebuilt with a newly scaled font.
+        __weak __typeof(self) weakSelf = self;
+        self.contentSizeObserver = [[NSNotificationCenter defaultCenter]
+            addObserverForName:UIContentSizeCategoryDidChangeNotification
+                        object:nil
+                         queue:[NSOperationQueue mainQueue]
+                    usingBlock:^(NSNotification *notification) {
+            if (weakSelf.usesScaledFont) {
+                [weakSelf recreatePlacementView];
+            }
+        }];
     }
     return self;
 }
 
 - (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self.contentSizeObserver];
     [self.heightObserver stopObserving];
 }
 
@@ -66,36 +83,42 @@ Class<RCTComponentViewProtocol> RNKlarnaMessagingPlacementViewCls(void)
         || oldViewProps.placementType != newViewProps.placementType
         || oldViewProps.theme != newViewProps.theme
         || oldViewProps.amount != newViewProps.amount
-        || oldViewProps.currency != newViewProps.currency;
+        || oldViewProps.currency != newViewProps.currency
+        || oldViewProps.textAlignment != newViewProps.textAlignment
+        || oldViewProps.badgeAlignment != newViewProps.badgeAlignment
+        || oldViewProps.fontFamily != newViewProps.fontFamily
+        || oldViewProps.fontSize != newViewProps.fontSize
+        || oldViewProps.textColor != newViewProps.textColor;
 
     [super updateProps:props oldProps:oldProps];
 
     if (needsRecreate) {
-        NSString *instanceId = [[NSString alloc] initWithUTF8String:newViewProps.instanceId.c_str()];
-        NSString *placementType = [[NSString alloc] initWithUTF8String:newViewProps.placementType.c_str()];
-        NSString *theme = [[NSString alloc] initWithUTF8String:newViewProps.theme.c_str()];
-        NSString *amount = [[NSString alloc] initWithUTF8String:newViewProps.amount.c_str()];
-        NSString *currency = [[NSString alloc] initWithUTF8String:newViewProps.currency.c_str()];
-
-        [self recreatePlacementViewWithInstanceId:instanceId
-                                    placementType:placementType
-                                            theme:theme
-                                           amount:amount
-                                         currency:currency];
+        [self recreatePlacementView];
     }
 }
 
 #pragma mark - Placement View Management
 
 /// Tears down any existing SDK placement view and builds a fresh one from the
-/// latest props. Validates required fields (instanceId, currency, amount), resolves
+/// current props. Validates required fields (instanceId, currency, amount), resolves
 /// the Klarna instance from the core module, then creates and attaches the new
 /// view with an active height observer.
-- (void)recreatePlacementViewWithInstanceId:(NSString *)instanceId
-                              placementType:(NSString *)placementType
-                                      theme:(NSString *)theme
-                                     amount:(NSString *)amount
-                                   currency:(NSString *)currency {
+- (void)recreatePlacementView {
+    const auto &viewProps = *std::static_pointer_cast<RNKlarnaMessagingPlacementViewProps const>(_props);
+    NSString *instanceId = [[NSString alloc] initWithUTF8String:viewProps.instanceId.c_str()];
+    NSString *placementType = [[NSString alloc] initWithUTF8String:viewProps.placementType.c_str()];
+    NSString *theme = [[NSString alloc] initWithUTF8String:viewProps.theme.c_str()];
+    NSString *amount = [[NSString alloc] initWithUTF8String:viewProps.amount.c_str()];
+    NSString *currency = [[NSString alloc] initWithUTF8String:viewProps.currency.c_str()];
+    NSString *textAlignment = [[NSString alloc] initWithUTF8String:viewProps.textAlignment.c_str()];
+    NSString *badgeAlignment = [[NSString alloc] initWithUTF8String:viewProps.badgeAlignment.c_str()];
+    NSString *fontFamily = [[NSString alloc] initWithUTF8String:viewProps.fontFamily.c_str()];
+    CGFloat fontSize = viewProps.fontSize;
+    UIColor *textColor = RCTUIColorFromSharedColor(viewProps.textColor);
+
+    self.usesScaledFont = [KlarnaMessagingPlacementViewFactory usesScaledFontWithFontFamily:fontFamily
+                                                                                   fontSize:fontSize];
+
     if (!instanceId || instanceId.length == 0) {
         return;
     }
@@ -125,7 +148,24 @@ Class<RCTComponentViewProtocol> RNKlarnaMessagingPlacementViewCls(void)
                     placementType:placementType ?: KlarnaMessagingPlacementViewFactory.defaultPlacementType
                     theme:theme ?: @""
                     amount:parsedAmount
-                    currency:currency];
+                    currency:currency
+                    textAlignment:textAlignment
+                    badgeAlignment:badgeAlignment
+                    fontFamily:fontFamily
+                    fontSize:fontSize
+                    textColor:textColor
+                    loadFont:^UIFont *(NSString *family, CGFloat size) {
+                        // React Native's own lookup, so the name matches the one used in a <Text>
+                        // style. It takes a family or a PostScript name and gives the system font
+                        // for an unknown name.
+                        return [RCTFont updateFont:nil
+                                        withFamily:family
+                                              size:@(size)
+                                            weight:nil
+                                             style:nil
+                                           variant:nil
+                                   scaleMultiplier:1.0];
+                    }];
 
     if (!view) {
         [self emitErrorWithName:@"CreateFailed"
@@ -183,6 +223,7 @@ Class<RCTComponentViewProtocol> RNKlarnaMessagingPlacementViewCls(void)
     [self.heightObserver stopObserving];
     [self.placementView removeFromSuperview];
     self.placementView = nil;
+    self.usesScaledFont = NO;
     static const auto defaultProps = std::make_shared<const RNKlarnaMessagingPlacementViewProps>();
     _props = defaultProps;
 }
@@ -191,9 +232,6 @@ Class<RCTComponentViewProtocol> RNKlarnaMessagingPlacementViewCls(void)
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    if (self.placementView) {
-        [KlarnaMessagingPlacementViewFactory clearBackgrounds:self.placementView];
-    }
     [self.heightObserver checkAndReportHeight];
 }
 

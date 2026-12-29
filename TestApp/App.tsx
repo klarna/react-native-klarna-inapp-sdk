@@ -1,5 +1,9 @@
 import React, { useEffect } from 'react';
-import { Linking, Platform } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import HomeScreen from './src/home/HomeScreen';
@@ -121,6 +125,16 @@ const AppStack = () => {
   );
 };
 
+// Android draws edge-to-edge, so screens would end up behind the navigation
+// bar. iOS handles this per scroll view with contentInsetAdjustmentBehavior.
+const BottomInsetContainer = ({ children }: { children: React.ReactNode }) => {
+  const insets = useSafeAreaInsets();
+  const paddingBottom = Platform.OS === 'android' ? insets.bottom : 0;
+  return <View style={[styles.flex, { paddingBottom }]}>{children}</View>;
+};
+
+const styles = StyleSheet.create({ flex: { flex: 1 } });
+
 function App() {
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
@@ -136,9 +150,13 @@ function App() {
   }, []);
 
   return (
-    <NavigationContainer>
-      <AppStack />
-    </NavigationContainer>
+    <SafeAreaProvider>
+      <NavigationContainer>
+        <BottomInsetContainer>
+          <AppStack />
+        </BottomInsetContainer>
+      </NavigationContainer>
+    </SafeAreaProvider>
   );
 }
 

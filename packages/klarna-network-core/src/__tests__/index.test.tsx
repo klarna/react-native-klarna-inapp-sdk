@@ -28,6 +28,10 @@ const fullConfig: KlarnaConfiguration = {
   accountId: 'account_456',
   locale: 'en-US',
   klarnaNetworkSessionToken: 'token_789',
+  acquiringConfig: {
+    paymentAccountReference: 'pay_acc_ref_1',
+    paymentAcquiringAccountId: 'pay_acq_acc_1',
+  },
 };
 
 beforeEach(() => {
@@ -66,13 +70,38 @@ describe('Klarna', () => {
         accountId: 'account_456',
         locale: 'en-US',
         klarnaNetworkSessionToken: 'token_789',
+        acquiringConfig: {
+          paymentAccountReference: 'pay_acc_ref_1',
+          paymentAcquiringAccountId: 'pay_acq_acc_1',
+        },
       });
     });
 
     it('returns cached instance for identical configuration', async () => {
-      const klarna1 = await Klarna.initialize(baseConfig);
-      const klarna2 = await Klarna.initialize(baseConfig);
+      const klarna1 = await Klarna.initialize(fullConfig);
+      const klarna2 = await Klarna.initialize(fullConfig);
       expect(klarna2).toBe(klarna1);
+    });
+
+    it('creates distinct instances when acquiringConfig differs', async () => {
+      const withoutAcquiring = await Klarna.initialize(baseConfig);
+      const withAcquiringA = await Klarna.initialize({
+        ...baseConfig,
+        acquiringConfig: {
+          paymentAccountReference: 'ref_a',
+          paymentAcquiringAccountId: 'acc_a',
+        },
+      });
+      const withAcquiringB = await Klarna.initialize({
+        ...baseConfig,
+        acquiringConfig: {
+          paymentAccountReference: 'ref_b',
+          paymentAcquiringAccountId: 'acc_a',
+        },
+      });
+      expect(withAcquiringA).not.toBe(withoutAcquiring);
+      expect(withAcquiringB).not.toBe(withAcquiringA);
+      expect(mockedNative.initialize).toHaveBeenCalledTimes(3);
     });
 
     it('rejects when native initialize rejects', async () => {

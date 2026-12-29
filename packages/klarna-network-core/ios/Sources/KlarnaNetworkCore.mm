@@ -45,12 +45,22 @@
     NSString * _Nullable locale = configuration.locale();
     NSString * _Nullable klarnaNetworkSessionToken = configuration.klarnaNetworkSessionToken();
 
+    NSString * _Nullable paymentAccountReference = nil;
+    NSString * _Nullable paymentAcquiringAccountId = nil;
+    if (configuration.acquiringConfig().has_value()) {
+        auto acquiringConfig = configuration.acquiringConfig().value();
+        paymentAccountReference = acquiringConfig.paymentAccountReference();
+        paymentAcquiringAccountId = acquiringConfig.paymentAcquiringAccountId();
+    }
+
     [self.impl initializeWithInstanceId:instanceId
                                clientId:clientId
                            appReturnUrl:appReturnUrl
                               accountId:accountId
                                  locale:locale
               klarnaNetworkSessionToken:klarnaNetworkSessionToken
+                paymentAccountReference:paymentAccountReference
+              paymentAcquiringAccountId:paymentAcquiringAccountId
                                 resolve:resolve
                                  reject:reject];
 }

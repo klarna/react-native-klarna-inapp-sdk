@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.0] - 2026-12-29
+
+- Updated the native iOS SDK version to 2.19.3
+- Updated the native Android SDK version to 2.19.1
+- Klarna Network Messaging placements can now be styled with the new `KlarnaMessagingPlacementStyle`, passed as `style` in the `KlarnaMessagingPlacementConfiguration` of `KlarnaMessagingPlacementView`. It sets the text alignment (`KlarnaMessagingTextAlignment`), the position of the Klarna badge (`KlarnaMessagingBadgeAlignment`), the font family, the font size and the text color. The font family is the name of a font your app has already registered, the same name you use in a `<Text>` style.
+- Added `KlarnaAcquiringConfig` to initialize `Klarna` instances with payment account reference and acquiring account id, passed as `acquiringConfig` in the `KlarnaConfiguration` of `Klarna.initialize`.
+
 ## [2.12.0] - 2026-12-16
 
 - Updated the native iOS SDK version to 2.19.1
