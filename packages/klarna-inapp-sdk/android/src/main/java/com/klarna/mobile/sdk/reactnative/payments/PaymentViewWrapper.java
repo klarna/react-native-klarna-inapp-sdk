@@ -30,7 +30,7 @@ public class PaymentViewWrapper extends LinearLayout implements WebViewResizeObs
         this.onResizedListener = onResizedListener;
         // Add KlarnaPaymentView
         ViewGroup.LayoutParams webViewParams = new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        paymentView = new KlarnaPaymentView(context.getCurrentActivity(), attrs); // Insure we use activity and not application context for dialogs.
+        paymentView = new KlarnaPaymentView(context.getCurrentActivity(), attrs); // Ensure we use activity and not application context for dialogs.
         paymentView.registerPaymentViewCallback(paymentViewCallback);
         addView(paymentView, webViewParams);
         resizeObserver = new WebViewResizeObserver(this, WebViewResizeObserver.TargetElement.PAYMENT_CONTAINER);
