@@ -2,6 +2,7 @@
 
 #if RCT_NEW_ARCH_ENABLED
 #import <react/renderer/components/KlarnaNetworkMessagingSpec/Props.h>
+#import <react/renderer/graphics/Color.h>
 
 #if __has_include(<react_native_klarna_network_messaging/react_native_klarna_network_messaging-Swift.h>)
 #import <react_native_klarna_network_messaging/react_native_klarna_network_messaging-Swift.h>
@@ -113,7 +114,110 @@ using namespace facebook::react;
     XCTAssertNil(self.wrapper.placementView);
 }
 
+#pragma mark - Style props
+
+// Recreating always tears down the current placement view first, whether or not the SDK instance
+// can be resolved, so its removal shows that a recreation ran.
+- (BOOL)updateRecreatesFrom:(Props::Shared)oldProps to:(Props::Shared)newProps {
+    [self.wrapper updateProps:oldProps oldProps:self.wrapper.props];
+    UIView *existing = [self attachPlacementViewOfHeight:50];
+    [self.wrapper updateProps:newProps oldProps:self.wrapper.props];
+    return existing.superview == nil;
+}
+
+- (void)test_eachStylePropChange_recreatesThePlacementView {
+    auto base = [self validProps];
+    NSArray<NSString *> *names = @[@"textAlignment", @"badgeAlignment", @"fontFamily", @"fontSize", @"textColor"];
+    for (NSString *name in names) {
+        auto changed = std::make_shared<RNKlarnaMessagingPlacementViewProps>(
+            *std::static_pointer_cast<const RNKlarnaMessagingPlacementViewProps>(base));
+        if ([name isEqualToString:@"textAlignment"]) changed->textAlignment = "center";
+        if ([name isEqualToString:@"badgeAlignment"]) changed->badgeAlignment = "end";
+        if ([name isEqualToString:@"fontFamily"]) changed->fontFamily = "Courier";
+        if ([name isEqualToString:@"fontSize"]) changed->fontSize = 18;
+        if ([name isEqualToString:@"textColor"]) changed->textColor = colorFromRGBA(255, 0, 0, 255);
+
+        XCTAssertTrue([self updateRecreatesFrom:base to:changed], @"a %@ change must recreate", name);
+    }
+}
+
+- (void)test_unchangedStyleProps_doNotRecreate {
+    auto styled = [self styledProps];
+    XCTAssertFalse([self updateRecreatesFrom:styled to:[self styledProps]]);
+}
+
+- (void)test_textSizeChange_recreatesWhenAFontIsSet {
+    [self.wrapper updateProps:[self styledProps] oldProps:self.wrapper.props];
+    UIView *existing = [self attachPlacementViewOfHeight:50];
+
+    [self postTextSizeChange];
+
+    XCTAssertNil(existing.superview);
+}
+
+- (void)test_textSizeChange_recreatesWhenOnlyAFontSizeIsSet {
+    auto props = std::make_shared<RNKlarnaMessagingPlacementViewProps>(
+        *std::static_pointer_cast<const RNKlarnaMessagingPlacementViewProps>([self validProps]));
+    props->fontSize = 16;
+    [self.wrapper updateProps:props oldProps:self.wrapper.props];
+    UIView *existing = [self attachPlacementViewOfHeight:50];
+
+    [self postTextSizeChange];
+
+    XCTAssertNil(existing.superview);
+}
+
+- (void)test_textSizeChange_doesNotRecreateWithoutAFont {
+    auto props = std::make_shared<RNKlarnaMessagingPlacementViewProps>(
+        *std::static_pointer_cast<const RNKlarnaMessagingPlacementViewProps>([self validProps]));
+    props->textAlignment = "center";
+    props->textColor = colorFromRGBA(0, 0, 255, 255);
+    [self.wrapper updateProps:props oldProps:self.wrapper.props];
+    UIView *existing = [self attachPlacementViewOfHeight:50];
+
+    [self postTextSizeChange];
+
+    XCTAssertNotNil(existing.superview);
+}
+
+- (void)test_textSizeChange_afterRecyclingDoesNotRecreate {
+    [self.wrapper updateProps:[self styledProps] oldProps:self.wrapper.props];
+    [self.wrapper prepareForRecycle];
+    UIView *existing = [self attachPlacementViewOfHeight:50];
+
+    [self postTextSizeChange];
+
+    XCTAssertNotNil(existing.superview);
+}
+
+- (void)test_prepareForRecycle_resetsTheScaledFontFlag {
+    [self.wrapper updateProps:[self styledProps] oldProps:self.wrapper.props];
+    XCTAssertTrue([[self.wrapper valueForKey:@"usesScaledFont"] boolValue]);
+
+    [self.wrapper prepareForRecycle];
+
+    XCTAssertFalse([[self.wrapper valueForKey:@"usesScaledFont"] boolValue]);
+}
+
 #pragma mark - Helpers
+
+- (void)postTextSizeChange {
+    [[NSNotificationCenter defaultCenter] postNotificationName:UIContentSizeCategoryDidChangeNotification object:nil];
+    // The observer runs on the main queue; let it drain.
+    [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+}
+
+- (Props::Shared)styledProps {
+    auto props = std::make_shared<RNKlarnaMessagingPlacementViewProps>(
+        *std::static_pointer_cast<const RNKlarnaMessagingPlacementViewProps>([self validProps]));
+    props->textAlignment = "center";
+    props->badgeAlignment = "startOfText";
+    props->fontFamily = "Courier";
+    props->fontSize = 18;
+    props->textColor = colorFromRGBA(51, 102, 153, 255);
+    return props;
+}
+
 
 - (UIView *)attachPlacementViewOfHeight:(CGFloat)height {
     UIView *placementView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, height)];

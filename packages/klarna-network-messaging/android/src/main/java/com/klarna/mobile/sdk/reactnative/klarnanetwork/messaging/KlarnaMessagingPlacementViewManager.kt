@@ -1,5 +1,6 @@
 package com.klarna.mobile.sdk.reactnative.klarnanetwork.messaging
 
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.view.Choreographer
@@ -8,6 +9,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import com.facebook.react.bridge.ReactContext
+import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.UIManagerHelper
@@ -36,6 +38,7 @@ class KlarnaMessagingPlacementViewManager :
     private val viewToTheme = mutableMapOf<FrameLayout, String>()
     private val viewToAmount = mutableMapOf<FrameLayout, String>()
     private val viewToCurrency = mutableMapOf<FrameLayout, String>()
+    internal val viewToStyle = mutableMapOf<FrameLayout, StyleProps>()
     private val pendingRecreate = mutableMapOf<FrameLayout, Boolean>()
     // Pair the listener with the View it was registered on. removeLayoutListener
     // must remove from the same ViewTreeObserver — looking up wrapper.getChildAt(0)
@@ -64,6 +67,7 @@ class KlarnaMessagingPlacementViewManager :
         viewToTheme.remove(view)
         viewToAmount.remove(view)
         viewToCurrency.remove(view)
+        viewToStyle.remove(view)
         lastReportedHeight.remove(view)
         super.onDropViewInstance(view)
     }
@@ -97,6 +101,38 @@ class KlarnaMessagingPlacementViewManager :
         if (value != null) viewToCurrency[view] = value else viewToCurrency.remove(view)
         scheduleRecreate(view)
     }
+
+    @ReactProp(name = "textAlignment")
+    override fun setTextAlignment(view: FrameLayout, value: String?) {
+        styleProps(view).textAlignment = value
+        scheduleRecreate(view)
+    }
+
+    @ReactProp(name = "badgeAlignment")
+    override fun setBadgeAlignment(view: FrameLayout, value: String?) {
+        styleProps(view).badgeAlignment = value
+        scheduleRecreate(view)
+    }
+
+    @ReactProp(name = "fontFamily")
+    override fun setFontFamily(view: FrameLayout, value: String?) {
+        styleProps(view).fontFamily = value
+        scheduleRecreate(view)
+    }
+
+    @ReactProp(name = "fontSize", defaultFloat = 0f)
+    override fun setFontSize(view: FrameLayout, value: Float) {
+        styleProps(view).fontSize = value
+        scheduleRecreate(view)
+    }
+
+    @ReactProp(name = "textColor", customType = "Color")
+    override fun setTextColor(view: FrameLayout, value: Int?) {
+        styleProps(view).textColor = value
+        scheduleRecreate(view)
+    }
+
+    private fun styleProps(view: FrameLayout): StyleProps = viewToStyle.getOrPut(view) { StyleProps() }
 
     override fun getExportedCustomDirectEventTypeConstants(): Map<String, Any> =
         mapOf(
@@ -148,11 +184,20 @@ class KlarnaMessagingPlacementViewManager :
         }
 
         val theme = KlarnaMessagingViewManagerHelpers.parseTheme(viewToTheme[wrapper])
+        val style = viewToStyle[wrapper]?.let { props ->
+            KlarnaMessagingViewManagerHelpers.buildStyle(props) { fontFamily ->
+                // React Native's own lookup, so the name matches the one used in a <Text> style. It
+                // finds fonts in assets/fonts and fonts registered at runtime, and gives the default
+                // typeface for an unknown name.
+                ReactFontManager.getInstance().getTypeface(fontFamily, Typeface.NORMAL, wrapper.context.assets)
+            }
+        }
         val configuration = KlarnaMessagingViewManagerHelpers.buildConfiguration(
             viewToPlacementType[wrapper],
             theme,
             amount,
-            currency
+            currency,
+            style
         )
 
         val placementView = KlarnaMessagingPlacementView(wrapper.context, klarnaInstance, configuration)

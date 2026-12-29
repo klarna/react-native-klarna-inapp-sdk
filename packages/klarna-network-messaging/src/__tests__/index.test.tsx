@@ -13,13 +13,17 @@
  *
  * - `KlarnaMessagingPlacementConfiguration` — Discriminated union of placement
  *   variants, mirroring the native SDKs. Each variant carries its own
- *   `type`, plus shared `theme`, `amount`, `currency`.
+ *   `type`, plus shared `theme`, `style`, `amount`, `currency`.
  *
  * - `KlarnaMessagingPlacementType` — Enum of variant tags:
  *   `CreditPromotionAutoSize` or `CreditPromotionBadge`.
  *
  * - `KlarnaTheme` — Enum for visual theme: `Light`, `Dark`, or `Automatic`. When
  *   omitted, the native SDK chooses the default.
+ *
+ * - `KlarnaMessagingPlacementStyle` — Optional text alignment, badge alignment,
+ *   font family, font size and text color, with the enums
+ *   `KlarnaMessagingTextAlignment` and `KlarnaMessagingBadgeAlignment`.
  *
  * - `KlarnaMessagingError` — Type for errors reported via `onError` callback.
  *
@@ -54,7 +58,13 @@ jest.mock('../Specs/NativeKlarnaNetworkMessaging', () => ({
   default: { initiatePrequalification: jest.fn(), dispose: jest.fn() },
 }));
 
-import { KlarnaMessagingPlacementType, KlarnaTheme } from '../index';
+import {
+  KlarnaMessagingBadgeAlignment,
+  KlarnaMessagingPlacementType,
+  KlarnaMessagingTextAlignment,
+  KlarnaTheme,
+} from '../index';
+import type { KlarnaMessagingPlacementStyle } from '../index';
 import type { KlarnaMessagingPlacementConfiguration } from '../types/KlarnaMessagingPlacementConfiguration';
 import { KlarnaMessagingPlacementView } from '../KlarnaMessagingPlacementView';
 
@@ -180,6 +190,46 @@ describe('KlarnaMessagingPlacementView', () => {
   });
 
   // -- Edge cases: amount --
+
+  // -- Style --
+
+  function nativeProps(configuration: KlarnaMessagingPlacementConfiguration) {
+    const view = new KlarnaMessagingPlacementView({
+      instance: fakeKlarnaInstance,
+      configuration,
+    });
+    return (view.render() as React.ReactElement<Record<string, unknown>>).props;
+  }
+
+  it('passes every style field to native as its own prop', () => {
+    const props = nativeProps({
+      ...baseConfig,
+      style: {
+        textAlignment: KlarnaMessagingTextAlignment.End,
+        badgeAlignment: KlarnaMessagingBadgeAlignment.StartOfText,
+        fontFamily: 'Pacifico',
+        fontSize: 18,
+        textColor: 'red',
+      },
+    });
+    expect(props).toMatchObject({
+      textAlignment: 'end',
+      badgeAlignment: 'startOfText',
+      fontFamily: 'Pacifico',
+      fontSize: 18,
+      textColor: 'red',
+    });
+  });
+
+  it('passes "not set" values to native when style is omitted', () => {
+    expect(nativeProps(baseConfig)).toMatchObject({
+      textAlignment: '',
+      badgeAlignment: '',
+      fontFamily: '',
+      fontSize: 0,
+      textColor: undefined,
+    });
+  });
 
   it('renders with zero amount', () => {
     expect(() =>
@@ -335,6 +385,41 @@ describe('KlarnaMessagingPlacementView', () => {
     expect((view as any).hasError).toBe(true);
   });
 
+  it('clears the hasError latch and the height report when the style changes', () => {
+    const view = makeView({
+      ...baseConfig,
+      style: { fontSize: 20 },
+    });
+    view.state = { nativeViewHeight: 40, hasReceivedResize: true };
+    (view as any).hasError = true;
+    view.setState = jest.fn();
+    view.componentDidUpdate({
+      instance: fakeKlarnaInstance,
+      configuration: { ...baseConfig, style: { fontSize: 14 } },
+    });
+    expect((view as any).hasError).toBe(false);
+    expect(view.setState).toHaveBeenCalledWith({ hasReceivedResize: false });
+  });
+
+  it('keeps hasError set when an equal style is passed as a new object', () => {
+    const style = {
+      textAlignment: KlarnaMessagingTextAlignment.Center,
+      fontFamily: 'Pacifico',
+      fontSize: 16,
+      textColor: '#336699',
+    };
+    const view = makeView({ ...baseConfig, style: { ...style } });
+    view.state = { nativeViewHeight: 40, hasReceivedResize: true };
+    (view as any).hasError = true;
+    view.setState = jest.fn();
+    view.componentDidUpdate({
+      instance: fakeKlarnaInstance,
+      configuration: { ...baseConfig, style: { ...style } },
+    });
+    expect((view as any).hasError).toBe(true);
+    expect(view.setState).not.toHaveBeenCalled();
+  });
+
   it('collapses to zero height on error (no minHeight fallback)', () => {
     const view = makeView();
     view.setState = jest.fn();
@@ -486,6 +571,74 @@ describe('KlarnaTheme', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Enum: KlarnaMessagingTextAlignment
+// ---------------------------------------------------------------------------
+
+describe('KlarnaMessagingTextAlignment', () => {
+  it('values match the strings the native layers parse', () => {
+    expect(KlarnaMessagingTextAlignment.Start).toBe('start');
+    expect(KlarnaMessagingTextAlignment.Center).toBe('center');
+    expect(KlarnaMessagingTextAlignment.End).toBe('end');
+  });
+
+  it('has exactly three variants', () => {
+    expect(Object.values(KlarnaMessagingTextAlignment)).toHaveLength(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Enum: KlarnaMessagingBadgeAlignment
+// ---------------------------------------------------------------------------
+
+describe('KlarnaMessagingBadgeAlignment', () => {
+  it('values match the strings the native layers parse', () => {
+    expect(KlarnaMessagingBadgeAlignment.Start).toBe('start');
+    expect(KlarnaMessagingBadgeAlignment.End).toBe('end');
+    expect(KlarnaMessagingBadgeAlignment.StartOfText).toBe('startOfText');
+  });
+
+  it('has exactly three variants', () => {
+    expect(Object.values(KlarnaMessagingBadgeAlignment)).toHaveLength(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Type: KlarnaMessagingPlacementStyle
+// ---------------------------------------------------------------------------
+
+describe('KlarnaMessagingPlacementStyle', () => {
+  // Compile-time checks: `yarn typecheck` covers this file, so these fail the
+  // build if a field is renamed or `style` disappears from a configuration.
+  it('accepts every field on both placement types', () => {
+    const style: KlarnaMessagingPlacementStyle = {
+      textAlignment: KlarnaMessagingTextAlignment.Center,
+      badgeAlignment: KlarnaMessagingBadgeAlignment.StartOfText,
+      fontFamily: 'Pacifico',
+      fontSize: 16,
+      textColor: '#336699',
+    };
+    const configurations: KlarnaMessagingPlacementConfiguration[] = [
+      { ...baseConfig, style },
+      {
+        type: KlarnaMessagingPlacementType.CreditPromotionBadge,
+        amount: 9999,
+        currency: 'USD',
+        style,
+      },
+    ];
+    expect(configurations.map((c) => c.style)).toEqual([style, style]);
+  });
+
+  it('accepts an empty style', () => {
+    const configuration: KlarnaMessagingPlacementConfiguration = {
+      ...baseConfig,
+      style: {},
+    };
+    expect(configuration.style).toEqual({});
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Public API: exports
 // ---------------------------------------------------------------------------
 
@@ -501,6 +654,16 @@ describe('Package exports', () => {
     expect(
       mod.KlarnaMessagingPlacementType.CreditPromotionAutoSize
     ).toBeDefined();
+  });
+
+  it('exports KlarnaMessagingTextAlignment enum', () => {
+    const mod = require('../index');
+    expect(mod.KlarnaMessagingTextAlignment.Center).toBe('center');
+  });
+
+  it('exports KlarnaMessagingBadgeAlignment enum', () => {
+    const mod = require('../index');
+    expect(mod.KlarnaMessagingBadgeAlignment.StartOfText).toBe('startOfText');
   });
 
   it('exports KlarnaTheme enum', () => {

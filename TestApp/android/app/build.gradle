@@ -76,6 +76,11 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.klarna.mobile.sdk.reactnative.testapp"
+    sourceSets {
+        main {
+            assets.srcDirs += ["../../assets"]
+        }
+    }
     defaultConfig {
         applicationId "com.klarna.mobile.sdk.reactnative.testapp"
         minSdkVersion rootProject.ext.minSdkVersion

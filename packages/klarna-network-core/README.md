@@ -52,6 +52,10 @@ const klarna = await Klarna.initialize({
   accountId: 'account-id',
   locale: 'en-US',
   klarnaNetworkSessionToken: 'token',
+  acquiringConfig: {
+    paymentAccountReference: 'payment-account-reference',
+    paymentAcquiringAccountId: 'payment-acquiring-account-id',
+  },
 });
 ```
 
@@ -101,13 +105,21 @@ klarna.setIntegrationMetadata({
 
 ### `KlarnaConfiguration`
 
-| Field                       | Type     | Required | Description                              |
-| --------------------------- | -------- | -------- | ---------------------------------------- |
-| `clientId`                  | `string` | Yes      | Klarna client ID                         |
-| `appReturnUrl`              | `string` | Yes      | Deep-link URL scheme for OAuth redirects |
-| `accountId`                 | `string` | No       | Klarna account ID                        |
-| `locale`                    | `string` | No       | BCP 47 locale string (e.g. `"en-US"`)    |
-| `klarnaNetworkSessionToken` | `string` | No       | Pre-existing session token               |
+| Field                       | Type                    | Required | Description                                                                 |
+| --------------------------- | ----------------------- | -------- | --------------------------------------------------------------------------- |
+| `clientId`                  | `string`                | Yes      | Klarna client ID                                                            |
+| `appReturnUrl`              | `string`                | Yes      | Deep-link URL scheme for OAuth redirects                                    |
+| `accountId`                 | `string`                | No       | Klarna account ID                                                           |
+| `locale`                    | `string`                | No       | BCP 47 locale string (e.g. `"en-US"`)                                       |
+| `klarnaNetworkSessionToken` | `string`                | No       | Pre-existing session token                                                  |
+| `acquiringConfig`           | `KlarnaAcquiringConfig` | No       | Payment Account configuration for Acquiring Partners with multiple accounts |
+
+### `KlarnaAcquiringConfig`
+
+| Field                       | Type     | Required | Description                                            |
+| --------------------------- | -------- | -------- | ------------------------------------------------------ |
+| `paymentAccountReference`   | `string` | Yes      | Unique reference identifying the Payment Account       |
+| `paymentAcquiringAccountId` | `string` | Yes      | Unique Acquiring Account identifier assigned by Klarna |
 
 ### `KlarnaNetworkSession`
 

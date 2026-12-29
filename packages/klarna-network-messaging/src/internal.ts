@@ -1,4 +1,6 @@
+import { type ColorValue, processColor } from 'react-native';
 import type { KlarnaMessagingError } from './types/KlarnaMessagingError';
+import type { KlarnaMessagingPlacementStyle } from './types/KlarnaMessagingPlacementStyle';
 
 interface NextHeightInput {
   readonly rawHeight: string;
@@ -45,4 +47,69 @@ export function errorFromNativeEvent(event: {
     message: event.error.message,
     name: event.error.name,
   };
+}
+
+/** The style fields as separate native props. */
+export interface NativeStyleProps {
+  readonly textAlignment: string;
+  readonly badgeAlignment: string;
+  readonly fontFamily: string;
+  readonly fontSize: number;
+  readonly textColor: ColorValue | undefined;
+}
+
+/**
+ * Flattens a placement style into the native props. An unset string becomes
+ * `''` and an unset font size `0`, which native reads as "not set". A font
+ * size that isn't positive and finite counts as unset.
+ */
+export function nativeStyleProps(
+  style: KlarnaMessagingPlacementStyle | undefined
+): NativeStyleProps {
+  const fontSize = style?.fontSize;
+  return {
+    textAlignment: style?.textAlignment ?? '',
+    badgeAlignment: style?.badgeAlignment ?? '',
+    fontFamily: style?.fontFamily ?? '',
+    fontSize:
+      typeof fontSize === 'number' && Number.isFinite(fontSize) && fontSize > 0
+        ? fontSize
+        : 0,
+    textColor: style?.textColor,
+  };
+}
+
+/**
+ * Returns true when two styles produce different native props. Colors are
+ * compared on their processed value, so a style object or `PlatformColor(...)`
+ * created again on every render doesn't count as a change.
+ */
+export function styleChanged(
+  prev: KlarnaMessagingPlacementStyle | undefined,
+  next: KlarnaMessagingPlacementStyle | undefined
+): boolean {
+  const a = nativeStyleProps(prev);
+  const b = nativeStyleProps(next);
+  return (
+    a.textAlignment !== b.textAlignment ||
+    a.badgeAlignment !== b.badgeAlignment ||
+    a.fontFamily !== b.fontFamily ||
+    a.fontSize !== b.fontSize ||
+    !sameColor(a.textColor, b.textColor)
+  );
+}
+
+function sameColor(
+  a: ColorValue | undefined,
+  b: ColorValue | undefined
+): boolean {
+  if (a === b) {
+    return true;
+  }
+  // Platform and dynamic colors process to plain objects, so compare them by
+  // content rather than by reference.
+  return (
+    JSON.stringify(processColor(a) ?? null) ===
+    JSON.stringify(processColor(b) ?? null)
+  );
 }

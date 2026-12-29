@@ -7,6 +7,7 @@ import com.facebook.react.bridge.ReadableMap
 import com.klarna.mobile.sdk.klarna.network.core.api.common.KlarnaResult
 import com.klarna.mobile.sdk.klarna.network.core.api.common.KlarnaSDKError
 import com.klarna.mobile.sdk.klarna.network.core.api.klarna.Klarna
+import com.klarna.mobile.sdk.klarna.network.core.api.klarna.KlarnaAcquiringConfig
 import com.klarna.mobile.sdk.klarna.network.core.api.klarna.KlarnaConfiguration
 import io.mockk.Runs
 import io.mockk.every
@@ -44,16 +45,26 @@ class KlarnaNetworkCoreModuleImplTest {
 
     // region Helpers
 
+    private fun acquiringConfigMap(
+        paymentAccountReference: String? = "pay_ref_1",
+        paymentAcquiringAccountId: String? = "pay_acq_1"
+    ): ReadableMap = mockk {
+        every { getString("paymentAccountReference") } returns paymentAccountReference
+        every { getString("paymentAcquiringAccountId") } returns paymentAcquiringAccountId
+    }
+
     private fun configMap(
         clientId: String? = "client_123",
         accountId: String? = null,
         locale: String? = null,
-        klarnaNetworkSessionToken: String? = null
+        klarnaNetworkSessionToken: String? = null,
+        acquiringConfig: ReadableMap? = null
     ): ReadableMap = mockk {
         every { getString("clientId") } returns clientId
         every { getString("accountId") } returns accountId
         every { getString("locale") } returns locale
         every { getString("klarnaNetworkSessionToken") } returns klarnaNetworkSessionToken
+        every { getMap("acquiringConfig") } returns acquiringConfig
     }
 
     private fun integratorMap(
@@ -110,7 +121,11 @@ class KlarnaNetworkCoreModuleImplTest {
                 clientId = "client_123",
                 accountId = "account_456",
                 locale = "en-US",
-                klarnaNetworkSessionToken = "token_789"
+                klarnaNetworkSessionToken = "token_789",
+                acquiringConfig = acquiringConfigMap(
+                    paymentAccountReference = "pay_ref_1",
+                    paymentAcquiringAccountId = "pay_acq_1"
+                )
             ),
             mockPromise
         )
@@ -118,6 +133,54 @@ class KlarnaNetworkCoreModuleImplTest {
         assertEquals("account_456", capturedConfig?.accountId)
         assertEquals("en-US", capturedConfig?.locale)
         assertEquals("token_789", capturedConfig?.klarnaNetworkSessionToken)
+        assertEquals(
+            KlarnaAcquiringConfig(
+                paymentAccountReference = "pay_ref_1",
+                paymentAcquiringAccountId = "pay_acq_1"
+            ),
+            capturedConfig?.acquiringConfig
+        )
+    }
+
+    @Test
+    fun `initialize - builds KlarnaConfiguration with null acquiringConfig when absent`() {
+        var capturedConfig: KlarnaConfiguration? = null
+        impl = KlarnaNetworkCoreModuleImpl(mockContext) { _, cfg ->
+            capturedConfig = cfg
+            KlarnaResult.Success(mockKlarna)
+        }
+        impl.initialize("inst_1", configMap(), mockPromise)
+        assertNull(capturedConfig?.acquiringConfig)
+    }
+
+    @Test
+    fun `initialize - rejects when acquiringConfig paymentAccountReference is missing`() {
+        impl.initialize(
+            "inst_1",
+            configMap(acquiringConfig = acquiringConfigMap(paymentAccountReference = null)),
+            mockPromise
+        )
+        verify {
+            mockPromise.reject(
+                KlarnaNetworkCoreModuleImpl.NAME,
+                "acquiringConfig.paymentAccountReference is required"
+            )
+        }
+    }
+
+    @Test
+    fun `initialize - rejects when acquiringConfig paymentAcquiringAccountId is missing`() {
+        impl.initialize(
+            "inst_1",
+            configMap(acquiringConfig = acquiringConfigMap(paymentAcquiringAccountId = null)),
+            mockPromise
+        )
+        verify {
+            mockPromise.reject(
+                KlarnaNetworkCoreModuleImpl.NAME,
+                "acquiringConfig.paymentAcquiringAccountId is required"
+            )
+        }
     }
 
     @Test

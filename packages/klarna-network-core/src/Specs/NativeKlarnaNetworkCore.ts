@@ -1,11 +1,17 @@
 import { TurboModuleRegistry, type TurboModule } from 'react-native';
 
+type KlarnaAcquiringConfigSpec = Readonly<{
+  paymentAccountReference: string;
+  paymentAcquiringAccountId: string;
+}>;
+
 type KlarnaConfigurationSpec = Readonly<{
   clientId: string;
   appReturnUrl: string;
   accountId: string | null;
   locale: string | null;
   klarnaNetworkSessionToken: string | null;
+  acquiringConfig?: KlarnaAcquiringConfigSpec | null;
 }>;
 
 type KlarnaParticipantMetadataSpec = Readonly<{

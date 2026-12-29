@@ -1,10 +1,13 @@
 import type { KlarnaTheme } from '@klarna/react-native-klarna-network-core';
+import type { KlarnaMessagingPlacementStyle } from './KlarnaMessagingPlacementStyle';
 import type { KlarnaMessagingPlacementType } from './KlarnaMessagingPlacementType';
 
 /** Base configuration shared by all messaging placement types. */
 interface KlarnaMessagingPlacementConfigurationBase {
-  /** The visual theme for the placement. Defaults to the system theme when omitted. */
+  /** The theme of the placement. Defaults to `KlarnaTheme.Light` when omitted. */
   readonly theme?: KlarnaTheme;
+  /** The styling of the placement. When omitted, the placement keeps its default styling, see `KlarnaMessagingPlacementStyle`. */
+  readonly style?: KlarnaMessagingPlacementStyle;
   /** The purchase amount in minor units (e.g. cents). */
   readonly amount: number;
   /** The ISO 4217 currency code (e.g. "USD", "SEK"). */

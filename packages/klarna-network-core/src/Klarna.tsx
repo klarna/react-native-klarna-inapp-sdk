@@ -21,6 +21,9 @@ export class Klarna {
       configuration.accountId ?? '',
       configuration.locale ?? '',
       configuration.klarnaNetworkSessionToken ?? '',
+      configuration.acquiringConfig ? '1' : '0',
+      configuration.acquiringConfig?.paymentAccountReference ?? '',
+      configuration.acquiringConfig?.paymentAcquiringAccountId ?? '',
     ].join('|');
   }
 
@@ -37,6 +40,16 @@ export class Klarna {
       locale: configuration.locale ?? null,
       klarnaNetworkSessionToken:
         configuration.klarnaNetworkSessionToken ?? null,
+      ...(configuration.acquiringConfig
+        ? {
+            acquiringConfig: {
+              paymentAccountReference:
+                configuration.acquiringConfig.paymentAccountReference,
+              paymentAcquiringAccountId:
+                configuration.acquiringConfig.paymentAcquiringAccountId,
+            },
+          }
+        : {}),
     });
     const instance = new Klarna(instanceId);
     Klarna._cache.set(key, instance);

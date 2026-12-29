@@ -23,6 +23,9 @@ export default function KlarnaNetworkInitializationScreen() {
   const [locale, setLocale] = useState('en-US');
   const [sessionToken, setSessionToken] = useState('');
   const [returnUrl, setReturnUrl] = useState('test-app://');
+  const [paymentAccountReference, setPaymentAccountReference] = useState('');
+  const [paymentAcquiringAccountId, setPaymentAcquiringAccountId] =
+    useState('');
 
   const klarnaRef = useRef<Klarna | null>(null);
 
@@ -32,12 +35,34 @@ export default function KlarnaNetworkInitializationScreen() {
       return;
     }
 
+    const trimmedPaymentAccountReference = paymentAccountReference.trim();
+    const trimmedPaymentAcquiringAccountId = paymentAcquiringAccountId.trim();
+    if (
+      Boolean(trimmedPaymentAccountReference) !==
+      Boolean(trimmedPaymentAcquiringAccountId)
+    ) {
+      Alert.alert(
+        'Error!',
+        'Payment Account Reference and Payment Acquiring Account ID must both be provided.'
+      );
+      return;
+    }
+
+    const acquiringConfig =
+      trimmedPaymentAccountReference && trimmedPaymentAcquiringAccountId
+        ? {
+            paymentAccountReference: trimmedPaymentAccountReference,
+            paymentAcquiringAccountId: trimmedPaymentAcquiringAccountId,
+          }
+        : undefined;
+
     Klarna.initialize({
       clientId: clientId.trim(),
       appReturnUrl: returnUrl.trim() || 'test-app://',
       accountId: accountId.trim() || undefined,
       locale: locale.trim() || undefined,
       klarnaNetworkSessionToken: sessionToken.trim() || undefined,
+      acquiringConfig,
     })
       .then((sdk) => {
         klarnaRef.current = sdk;
@@ -108,6 +133,18 @@ export default function KlarnaNetworkInitializationScreen() {
             labelStyle={networkStyles.fieldLabel}
           />
         )}
+        <TextField
+          label="Payment Account Reference"
+          value={paymentAccountReference}
+          onChangeText={setPaymentAccountReference}
+          labelStyle={networkStyles.fieldLabel}
+        />
+        <TextField
+          label="Payment Acquiring Account ID"
+          value={paymentAcquiringAccountId}
+          onChangeText={setPaymentAcquiringAccountId}
+          labelStyle={networkStyles.fieldLabel}
+        />
         <View style={networkStyles.buttonSpacing}>
           <Button title="Initialize" onPress={handleInitialize} />
         </View>

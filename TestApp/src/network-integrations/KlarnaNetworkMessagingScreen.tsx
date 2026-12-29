@@ -9,7 +9,9 @@ import OptionPicker from '../common/ui/view/OptionPicker';
 import testProps from '../common/util/TestProps';
 import {
   KlarnaMessagingPlacementView,
+  KlarnaMessagingBadgeAlignment,
   KlarnaMessagingPlacementType,
+  KlarnaMessagingTextAlignment,
   KlarnaTheme,
 } from '@klarna/react-native-klarna-network-messaging';
 import networkStyles from './Styles/NetworkIntegrationStyles';
@@ -37,6 +39,23 @@ const THEMES = [
   KlarnaTheme.Dark,
 ] as const;
 
+const DEFAULT = 'Default';
+const TEXT_ALIGNMENTS = [
+  DEFAULT,
+  KlarnaMessagingTextAlignment.Start,
+  KlarnaMessagingTextAlignment.Center,
+  KlarnaMessagingTextAlignment.End,
+] as const;
+const BADGE_ALIGNMENTS = [
+  DEFAULT,
+  KlarnaMessagingBadgeAlignment.Start,
+  KlarnaMessagingBadgeAlignment.End,
+  KlarnaMessagingBadgeAlignment.StartOfText,
+] as const;
+const FONTS = [DEFAULT, 'Pacifico-Regular', 'Unknown-Font'] as const;
+const TEXT_COLORS = { Default: undefined, Red: '#D32F2F', Green: '#2E7D32' };
+const BACKGROUNDS = { None: undefined, Gray: '#CCCCCC', Pink: '#FFB3C7' };
+
 export default function KlarnaNetworkMessagingScreen() {
   const route = useRoute<RouteProp>();
   const { sdk } = route.params;
@@ -45,6 +64,16 @@ export default function KlarnaNetworkMessagingScreen() {
   const [placementType, setPlacementType] =
     useState<KlarnaMessagingPlacementType>(PLACEMENT_TYPES[0]);
   const [messagingTheme, setMessagingTheme] = useState<KlarnaTheme>(THEMES[1]);
+  const [textAlignment, setTextAlignment] =
+    useState<(typeof TEXT_ALIGNMENTS)[number]>(DEFAULT);
+  const [badgeAlignment, setBadgeAlignment] =
+    useState<(typeof BADGE_ALIGNMENTS)[number]>(DEFAULT);
+  const [fontFamily, setFontFamily] = useState<(typeof FONTS)[number]>(DEFAULT);
+  const [fontSize, setFontSize] = useState('');
+  const [textColor, setTextColor] =
+    useState<keyof typeof TEXT_COLORS>('Default');
+  const [background, setBackground] =
+    useState<keyof typeof BACKGROUNDS>('None');
   const [amount, setAmount] = useState('9999');
   const [currency, setCurrency] = useState('USD');
   const [lastError, setLastError] = useState<string | null>(null);
@@ -115,6 +144,62 @@ export default function KlarnaNetworkMessagingScreen() {
               selected={messagingTheme}
               onSelect={setMessagingTheme}
             />
+
+            <OptionPicker
+              label="Text Alignment"
+              options={TEXT_ALIGNMENTS}
+              selected={textAlignment}
+              onSelect={setTextAlignment}
+            />
+
+            <OptionPicker
+              label="Badge Alignment"
+              options={BADGE_ALIGNMENTS}
+              selected={badgeAlignment}
+              onSelect={setBadgeAlignment}
+            />
+
+            <OptionPicker
+              label="Font"
+              options={FONTS}
+              selected={fontFamily}
+              onSelect={setFontFamily}
+            />
+
+            <OptionPicker
+              label="Text Color"
+              options={Object.keys(TEXT_COLORS) as (keyof typeof TEXT_COLORS)[]}
+              selected={textColor}
+              onSelect={setTextColor}
+            />
+
+            <OptionPicker
+              label="Background"
+              options={Object.keys(BACKGROUNDS) as (keyof typeof BACKGROUNDS)[]}
+              selected={background}
+              onSelect={setBackground}
+            />
+
+            <View style={networkStyles.fieldContainer}>
+              <Text
+                style={[
+                  styles.title,
+                  networkStyles.fieldLabel,
+                  { color: theme.text },
+                ]}
+              >
+                Font Size (empty = default)
+              </Text>
+              <TextInput
+                {...testProps('messagingFontSize')}
+                style={[styles.tokenInput, { color: theme.text }]}
+                placeholderTextColor={theme.placeholder}
+                value={fontSize}
+                placeholder="e.g. 20"
+                onChangeText={setFontSize}
+                keyboardType="numeric"
+              />
+            </View>
           </>
         )}
 
@@ -191,7 +276,18 @@ export default function KlarnaNetworkMessagingScreen() {
                     theme: messagingTheme,
                     amount: parsedAmount,
                     currency,
+                    style: {
+                      textAlignment:
+                        textAlignment === DEFAULT ? undefined : textAlignment,
+                      badgeAlignment:
+                        badgeAlignment === DEFAULT ? undefined : badgeAlignment,
+                      fontFamily:
+                        fontFamily === DEFAULT ? undefined : fontFamily,
+                      fontSize: fontSize === '' ? undefined : Number(fontSize),
+                      textColor: TEXT_COLORS[textColor],
+                    },
                   }}
+                  style={{ backgroundColor: BACKGROUNDS[background] }}
                   onError={(error) => {
                     console.log('KlarnaMessagingPlacementView error:', error);
                     setLastError(`${error.name}: ${error.message}`);

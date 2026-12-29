@@ -51,6 +51,11 @@ export type {
   KlarnaMessagingCreditPromotionAutoSizeConfiguration,
   KlarnaMessagingCreditPromotionBadgeConfiguration,
 } from './types/KlarnaMessagingPlacementConfiguration';
+export {
+  KlarnaMessagingTextAlignment,
+  KlarnaMessagingBadgeAlignment,
+  type KlarnaMessagingPlacementStyle,
+} from './types/KlarnaMessagingPlacementStyle';
 export { KlarnaTheme } from '@klarna/react-native-klarna-network-core';
 export type { KlarnaMessagingError } from './types/KlarnaMessagingError';
 export type {

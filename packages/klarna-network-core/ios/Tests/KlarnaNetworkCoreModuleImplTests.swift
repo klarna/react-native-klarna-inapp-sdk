@@ -34,6 +34,11 @@ final class KlarnaNetworkCoreModuleImplTests: XCTestCase {
     // MARK: - initialize
 
     func test_initialize_withSuccessFactory_resolvesAndStoresInstance() {
+        var capturedConfig: KlarnaConfiguration?
+        sut = KlarnaNetworkCoreModuleImpl { config in
+            capturedConfig = config
+            return .success(self.mockInstance)
+        }
         var didResolve = false
         sut.initialize(
             instanceId: instanceId,
@@ -42,11 +47,68 @@ final class KlarnaNetworkCoreModuleImplTests: XCTestCase {
             accountId: nil,
             locale: nil,
             klarnaNetworkSessionToken: nil,
+            paymentAccountReference: nil,
+            paymentAcquiringAccountId: nil,
             resolve: { _ in didResolve = true },
             reject: { _, _, _ in XCTFail("should not reject") }
         )
         XCTAssertTrue(didResolve)
         XCTAssertNotNil(KlarnaNetworkCoreModuleImpl.instances[instanceId])
+        XCTAssertNil(capturedConfig?.acquiringConfig)
+    }
+
+    func test_initialize_withAcquiringConfig_passesAcquiringConfigToFactory() {
+        var capturedConfig: KlarnaConfiguration?
+        sut = KlarnaNetworkCoreModuleImpl { config in
+            capturedConfig = config
+            return .success(self.mockInstance)
+        }
+        var didResolve = false
+        sut.initialize(
+            instanceId: instanceId,
+            clientId: "client",
+            appReturnUrl: "myapp://return",
+            accountId: "account",
+            locale: "en-US",
+            klarnaNetworkSessionToken: "token",
+            paymentAccountReference: "pay-ref-1",
+            paymentAcquiringAccountId: "pay-acq-1",
+            resolve: { _ in didResolve = true },
+            reject: { _, _, _ in XCTFail("should not reject") }
+        )
+        XCTAssertTrue(didResolve)
+        XCTAssertEqual(
+            capturedConfig?.acquiringConfig,
+            KlarnaAcquiringConfig(
+                paymentAccountReference: "pay-ref-1",
+                paymentAcquiringAccountId: "pay-acq-1"
+            )
+        )
+    }
+
+    func test_initialize_withPartialAcquiringConfig_rejectsWithExpectedError() {
+        var rejectedCode: String?
+        var rejectedMessage: String?
+        sut.initialize(
+            instanceId: instanceId,
+            clientId: "client",
+            appReturnUrl: "myapp://return",
+            accountId: nil,
+            locale: nil,
+            klarnaNetworkSessionToken: nil,
+            paymentAccountReference: "pay-ref-1",
+            paymentAcquiringAccountId: nil,
+            resolve: { _ in XCTFail("should not resolve") },
+            reject: { code, message, _ in
+                rejectedCode = code
+                rejectedMessage = message
+            }
+        )
+        XCTAssertEqual(rejectedCode, "KlarnaNetworkCore")
+        XCTAssertEqual(
+            rejectedMessage,
+            "acquiringConfig requires both paymentAccountReference and paymentAcquiringAccountId"
+        )
     }
 
     func test_initialize_withFailureFactory_rejectsWithExpectedError() {
@@ -61,6 +123,8 @@ final class KlarnaNetworkCoreModuleImplTests: XCTestCase {
             accountId: nil,
             locale: nil,
             klarnaNetworkSessionToken: nil,
+            paymentAccountReference: nil,
+            paymentAcquiringAccountId: nil,
             resolve: { _ in XCTFail("should not resolve") },
             reject: { code, message, _ in
                 rejectedCode = code
